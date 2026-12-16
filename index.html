@@ -170,6 +170,11 @@
   .er-tools .seg { min-width: 160px; }
   .er-tools label { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 14px; font-weight: 800; flex: 1 1 200px; }
   .er-tools button { min-height: 40px; font-size: 14px; }
+  .er-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .er-colors .sw { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
+  .er-colors .sw.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .er-colors input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; }
+  #erPick.on { background: var(--ink); color: #fff; }
 
   .toast {
     position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
@@ -234,12 +239,12 @@
       <p class="hint">絵をドラッグして「2」のスタンプや、メイン・タブ画像の見本に重ねても入れられます。</p>
     </div>
     <div class="tol" id="tolBox" hidden>
-      <button id="eraseBtn" style="width:100%;margin-bottom:12px">消しゴムで直す</button>
+      <button id="eraseBtn" style="width:100%;margin-bottom:12px">描き足し・消しゴム</button>
       <label><span>背景の消し具合</span><span id="tolVal"></span></label>
       <input type="range" id="tol" min="0" max="100" step="1">
       <p class="hint">選んだ絵だけに効きます。フチに白が残るなら右へ、絵まで消えるなら左へ。</p>
       <label class="check" style="margin-top:10px;font-size:14px"><input type="checkbox" id="clean">隣のコマのかけらを消す</label>
-      <p class="hint">コマの端にくっついた切れはしを自動で消します（初期はオフ）。絵の一部まで消えるときは外して、消しゴムで直してください。</p>
+      <p class="hint">コマの端にくっついた切れはしを自動で消します（初期はオフ）。絵の一部まで消えるときは外して、「描き足し・消しゴム」で直してください。</p>
     </div>
   </section>
 
@@ -340,14 +345,20 @@
 </main>
 <dialog id="eraser">
   <div class="er-wrap">
-    <div class="er-head"><b>消しゴムで直す <span id="erName" style="font-weight:500;color:var(--sub)"></span></b>
-      <span class="hint" style="margin:0">いらない所をなぞって消します。うすく見えているのは消した所です。</span></div>
+    <div class="er-head"><b>描き足し・消しゴム <span id="erName" style="font-weight:500;color:var(--sub)"></span></b>
+      <span class="hint" style="margin:0">ペンで描き足し、いらない所は「消す」でなぞります。うすく見えているのは消した所です。</span></div>
     <div class="er-stage"><canvas id="erCanvas"></canvas></div>
     <div class="er-tools">
-      <div class="seg" id="erMode"><button data-v="erase" class="on">消す</button><button data-v="restore">戻す</button></div>
+      <div class="seg" id="erMode"><button data-v="pen" class="on">ペン</button><button data-v="erase">消す</button><button data-v="restore">戻す</button></div>
       <label>太さ <input type="range" id="erSize" min="6" max="120" value="40"></label>
       <button id="erUndo">1つ前に戻す</button>
       <button id="erClear">全部元に戻す</button>
+    </div>
+    <div class="er-colors" id="erColors">
+      <span style="font-size:14px;font-weight:800">ペンの色</span>
+      <span id="erSwatches" style="display:contents"></span>
+      <input type="color" id="erColor" value="#222222" aria-label="好きな色を選ぶ">
+      <button id="erPick">スポイト（絵から色を取る）</button>
     </div>
     <div class="er-tools" style="justify-content:flex-end">
       <button class="ghost" id="erCancel">やめる</button>
@@ -443,15 +454,17 @@
   async function blobToImageData(blob) { return (await blobToImageDatas(blob, 1))[0]; }
   let splitN = 1;
 
-  // 消しゴムで消した所（不透明な所＝消す）を読み込む
+  // 消しゴムで消した所（mask：不透明な所＝消す）と、ペンで描いた線（paint）を読み込む
   async function loadMask(img) {
     const c = cache.get(img.id); if (!c) return;
-    c.mask = null;
-    if (!img.mask) return;
-    const bmp = await createImageBitmap(img.mask);
-    const cv = document.createElement('canvas'); cv.width = c.src.width; cv.height = c.src.height;
-    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
-    c.mask = cv;
+    for (const k of ['mask', 'paint']) {
+      c[k] = null;
+      if (!img[k]) continue;
+      const bmp = await createImageBitmap(img[k]);
+      const cv = document.createElement('canvas'); cv.width = c.src.width; cv.height = c.src.height;
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+      c[k] = cv;
+    }
   }
 
   function process(id) {
@@ -467,10 +480,9 @@
     c.base = document.createElement('canvas'); c.base.width = d.width; c.base.height = d.height;
     c.base.getContext('2d').drawImage(full, 0, 0);
     let td = d;
-    if (c.mask) {
-      fg.globalCompositeOperation = 'destination-out'; fg.drawImage(c.mask, 0, 0); fg.globalCompositeOperation = 'source-over';
-      td = fg.getImageData(0, 0, d.width, d.height);
-    }
+    if (c.mask) { fg.globalCompositeOperation = 'destination-out'; fg.drawImage(c.mask, 0, 0); fg.globalCompositeOperation = 'source-over'; }
+    if (c.paint) fg.drawImage(c.paint, 0, 0);   // 描き足した線
+    if (c.mask || c.paint) td = fg.getImageData(0, 0, d.width, d.height);
     const b = C.trimBounds(td.data, td.width, td.height) || { x: 0, y: 0, w: d.width, h: d.height };
     const out = document.createElement('canvas'); out.width = b.w; out.height = b.h;
     out.getContext('2d').drawImage(full, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
@@ -758,12 +770,13 @@
   async function saveProject() {
     try {
       const pngs = {};
-      const masks = {};
+      const masks = {}, paints = {};
       for (const img of state.images) {
         pngs[img.id] = await blobToBase64(img.blob);
         if (img.mask) masks[img.id] = await blobToBase64(img.mask);
+        if (img.paint) paints[img.id] = await blobToBase64(img.paint);
       }
-      const text = C.packProject(state, pngs, masks);
+      const text = C.packProject(state, pngs, masks, paints);
       const d = new Date(), pad = (n) => String(n).padStart(2, '0');
       const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
       downloadBlob(new Blob([text], { type: 'application/json' }), `line_stamp_作業_${stamp}.stamp`);
@@ -784,7 +797,8 @@
       for (const im of p.images) {
         const blob = await (await fetch('data:image/png;base64,' + im.png)).blob();
         const mask = im.mask ? await (await fetch('data:image/png;base64,' + im.mask)).blob() : null;
-        const img = { id: im.id, name: im.name, tol: im.tol, clean: im.clean, blob, mask };
+        const paint = im.paint ? await (await fetch('data:image/png;base64,' + im.paint)).blob() : null;
+        const img = { id: im.id, name: im.name, tol: im.tol, clean: im.clean, blob, mask, paint };
         images.push(img);
         cache.set(im.id, { src: await blobToImageData(blob), proc: null });
         await loadMask(img);
@@ -962,16 +976,30 @@
   }
 
   // ---------- 消しゴム ----------
-  const er = { img: null, mask: null, view: null, tmp: null, undo: [], mode: 'erase', down: false, last: null, pos: null };
+  const er = { img: null, mask: null, paint: null, tmp: null, undo: [], mode: 'pen', color: '#222222', picking: false, down: false, last: null, pos: null };
+  const PEN_COLORS = [['黒', '#222222'], ['白', '#ffffff'], ['赤', '#e5484d'], ['ピンク', '#ff8fb1'], ['オレンジ', '#ff9f43'],
+    ['黄', '#ffd23f'], ['緑', '#3fae5a'], ['青', '#3b82f6'], ['茶', '#8b5a3c']];
+  const newLayer = (W, H, from) => {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    if (from) cv.getContext('2d').drawImage(from, 0, 0);
+    return cv;
+  };
+  function erSetColor(col) {
+    er.color = col; $('erColor').value = col;
+    $('erSwatches').querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.c === col));
+  }
+  function erSetMode(v) {
+    er.mode = v; er.picking = false; $('erPick').classList.remove('on');
+    $('erMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  }
   function erOpen() {
     const img = state.images.find((i) => i.id === state.selImage), c = img && cache.get(img.id);
     if (!c || !c.base) return;
     const W = c.base.width, H = c.base.height, cv = $('erCanvas');
     cv.width = W; cv.height = H;
     er.img = img; er.undo = []; er.down = false; er.pos = null;
-    er.mask = document.createElement('canvas'); er.mask.width = W; er.mask.height = H;
-    if (c.mask) er.mask.getContext('2d').drawImage(c.mask, 0, 0);
-    er.tmp = document.createElement('canvas'); er.tmp.width = W; er.tmp.height = H;
+    er.mask = newLayer(W, H, c.mask); er.paint = newLayer(W, H, c.paint); er.tmp = newLayer(W, H);
+    erSetMode(er.mode); erSetColor(er.color);
     $('erName').textContent = img.name;
     $('eraser').showModal();
     erDraw();
@@ -981,13 +1009,15 @@
     const t = er.tmp.getContext('2d');
     t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, cv.width, cv.height); t.drawImage(c.base, 0, 0);
     t.globalCompositeOperation = 'destination-out'; t.drawImage(er.mask, 0, 0); t.globalCompositeOperation = 'source-over';
+    t.drawImage(er.paint, 0, 0);
     g.clearRect(0, 0, cv.width, cv.height);
     g.globalAlpha = 0.3; g.drawImage(c.base, 0, 0); g.globalAlpha = 1;   // 消した所はうすく見せる
     g.drawImage(er.tmp, 0, 0);
     if (er.pos) {
       g.beginPath(); g.arc(er.pos.x, er.pos.y, erRadius(), 0, Math.PI * 2);
       g.lineWidth = Math.max(1.5, cv.width / cv.getBoundingClientRect().width * 1.5);
-      g.strokeStyle = er.mode === 'erase' ? '#e5484d' : '#1fa463'; g.stroke();
+      g.strokeStyle = er.picking ? '#fff' : er.mode === 'pen' ? er.color : er.mode === 'erase' ? '#e5484d' : '#1fa463'; g.stroke();
+      if (er.mode === 'pen' && !er.picking) { g.lineWidth /= 2; g.strokeStyle = '#fff'; g.stroke(); }
     }
   }
   function erRadius() {
@@ -997,35 +1027,51 @@
     const cv = $('erCanvas'), r = cv.getBoundingClientRect();
     return { x: (ev.clientX - r.left) * cv.width / r.width, y: (ev.clientY - r.top) * cv.height / r.height };
   }
-  function erStroke(a, b) {
-    const g = er.mask.getContext('2d');
-    g.globalCompositeOperation = er.mode === 'erase' ? 'source-over' : 'destination-out';
-    g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = erRadius() * 2;
+  function line(layer, op, color, a, b) {
+    const g = layer.getContext('2d');
+    g.globalCompositeOperation = op;
+    g.strokeStyle = color; g.fillStyle = color; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = erRadius() * 2;
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
     g.beginPath(); g.arc(b.x, b.y, erRadius(), 0, Math.PI * 2); g.fill();
     g.globalCompositeOperation = 'source-over';
   }
+  function erStroke(a, b) {
+    if (er.mode === 'pen') line(er.paint, 'source-over', er.color, a, b);
+    else if (er.mode === 'erase') { line(er.mask, 'source-over', '#000', a, b); line(er.paint, 'destination-out', '#000', a, b); }
+    else line(er.mask, 'destination-out', '#000', a, b);   // 戻す：消した元の絵を戻す
+  }
+  const snap = (cv) => cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
   function erPushUndo() {
-    er.undo.push(er.mask.getContext('2d').getImageData(0, 0, er.mask.width, er.mask.height));
+    er.undo.push({ m: snap(er.mask), p: snap(er.paint) });
     if (er.undo.length > 15) er.undo.shift();
+  }
+  function erPick(p) {
+    const x = Math.max(0, Math.min(er.tmp.width - 1, Math.floor(p.x))), y = Math.max(0, Math.min(er.tmp.height - 1, Math.floor(p.y)));
+    const d = er.tmp.getContext('2d').getImageData(x, y, 1, 1).data;
+    er.picking = false; $('erPick').classList.remove('on');
+    if (d[3] < 40) { toast('色のない所です。絵の上をタップしてください'); return; }
+    const hex = '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+    erSetMode('pen'); erSetColor(hex); toast('この色で描けます');
   }
   async function erSave() {
     const img = er.img, c = cache.get(img.id);
-    const d = er.mask.getContext('2d').getImageData(0, 0, er.mask.width, er.mask.height).data;
-    let any = false; for (let i = 3; i < d.length; i += 4) if (d[i]) { any = true; break; }
-    if (any) {
-      c.mask = document.createElement('canvas'); c.mask.width = er.mask.width; c.mask.height = er.mask.height;
-      c.mask.getContext('2d').drawImage(er.mask, 0, 0);
-      img.mask = await new Promise((r) => er.mask.toBlob(r, 'image/png'));
-    } else { c.mask = null; img.mask = null; }
+    let changed = false;
+    for (const k of ['mask', 'paint']) {
+      const layer = er[k], d = snap(layer).data;
+      let any = false; for (let i = 3; i < d.length; i += 4) if (d[i]) { any = true; break; }
+      if (any) { c[k] = newLayer(layer.width, layer.height, layer); img[k] = await new Promise((r) => layer.toBlob(r, 'image/png')); changed = true; }
+      else { c[k] = null; img[k] = null; }
+    }
     $('eraser').close();
     process(img.id); renderImages(); renderGrid(); renderEditor(); renderRoles(); save();
-    toast(any ? '消しゴムで直しました' : '消しゴムを使わない状態に戻しました');
+    toast(changed ? '絵を直しました' : '描き足し・消しゴムを使わない状態に戻しました');
   }
   function bindEraser() {
     const cv = $('erCanvas');
     cv.onpointerdown = (ev) => {
-      ev.preventDefault(); cv.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+      if (er.picking) { erPick(erPoint(ev)); erDraw(); return; }
+      cv.setPointerCapture(ev.pointerId);
       erPushUndo(); er.down = true; er.last = erPoint(ev); er.pos = er.last;
       erStroke(er.last, er.last); erDraw();
     };
@@ -1037,11 +1083,22 @@
     cv.onpointerup = cv.onpointercancel = () => { er.down = false; };
     cv.onpointerleave = () => { er.pos = null; if (!er.down) erDraw(); };
     $('erMode').onclick = (ev) => {
-      const v = ev.target.dataset && ev.target.dataset.v; if (!v) return;
-      er.mode = v; $('erMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+      const v = ev.target.dataset && ev.target.dataset.v; if (v) erSetMode(v);
     };
-    $('erUndo').onclick = () => { const u = er.undo.pop(); if (u) { er.mask.getContext('2d').putImageData(u, 0, 0); erDraw(); } };
-    $('erClear').onclick = () => { erPushUndo(); er.mask.getContext('2d').clearRect(0, 0, er.mask.width, er.mask.height); erDraw(); };
+    $('erSwatches').innerHTML = PEN_COLORS.map(([n, c]) =>
+      `<button class="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}"></button>`).join('');
+    $('erSwatches').onclick = (ev) => { const c = ev.target.dataset && ev.target.dataset.c; if (c) { erSetColor(c); erSetMode('pen'); } };
+    $('erColor').oninput = () => { erSetColor($('erColor').value); erSetMode('pen'); };
+    $('erPick').onclick = () => { er.picking = !er.picking; $('erPick').classList.toggle('on', er.picking); if (er.picking) toast('絵の中の、取りたい色の所をタップしてください'); };
+    $('erUndo').onclick = () => {
+      const u = er.undo.pop(); if (!u) return;
+      er.mask.getContext('2d').putImageData(u.m, 0, 0); er.paint.getContext('2d').putImageData(u.p, 0, 0); erDraw();
+    };
+    $('erClear').onclick = () => {
+      erPushUndo();
+      for (const l of [er.mask, er.paint]) l.getContext('2d').clearRect(0, 0, l.width, l.height);
+      erDraw();
+    };
     $('erCancel').onclick = () => $('eraser').close();
     $('erOk').onclick = erSave;
     $('eraseBtn').onclick = erOpen;

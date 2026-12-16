@@ -334,8 +334,8 @@
   // ---------- 作業ファイル（.stamp） ----------
   const PROJECT_APP = 'line-stamp-kobo', PROJECT_VERSION = 1;
   // state: 画面の状態。pngs: { 画像id: PNGのbase64 }
-  // masks: { 画像id: 消しゴムで消した所のPNG(base64) }（無い絵は省く）
-  function packProject(state, pngs, masks) {
+  // masks: { 画像id: 消しゴムで消した所のPNG(base64) }、paints: { 画像id: ペンで描いた線のPNG(base64) }（無い絵は省く）
+  function packProject(state, pngs, masks, paints) {
     return JSON.stringify({
       app: PROJECT_APP, version: PROJECT_VERSION, savedAt: new Date().toISOString(),
       state: { count: state.count, font: state.font, sel: state.sel, mainIdx: state.mainIdx,
@@ -345,6 +345,7 @@
       images: state.images.map((i) => {
         const o = { id: i.id, name: i.name, tol: i.tol, clean: i.clean, png: pngs[i.id] };
         if (masks && masks[i.id]) o.mask = masks[i.id];
+        if (paints && paints[i.id]) o.paint = paints[i.id];
         return o;
       }),
     });
