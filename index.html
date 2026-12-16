@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LINEスタンプ工房</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&family=Kosugi+Maru&family=Yusei+Magic&family=Dela+Gothic+One&family=Hachi+Maru+Pop&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fbf7f0; --panel: #ffffff; --ink: #2d2a26; --sub: #7b746b; --line: #e9e2d6;
+    --accent: #ff7a59; --accent-ink: #ffffff; --ok: #1fa463; --sel: #ff7a59;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Meiryo", sans-serif;
+    font-size: 16px; line-height: 1.7; letter-spacing: 0.02em;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; z-index: 5;
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 900; }
+  h1 small { font-size: 13px; font-weight: 500; color: var(--sub); margin-left: 8px; }
+  h2 { font-size: 16px; font-weight: 800; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  h2 .num {
+    display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-size: 13px;
+  }
+  main {
+    display: grid; gap: 16px; padding: 16px 24px 40px;
+    grid-template-columns: 260px minmax(0, 1fr) 360px; align-items: start;
+  }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .hint { color: var(--sub); font-size: 14px; margin: 6px 0 0; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button {
+    border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 8px 14px;
+    cursor: pointer; font-weight: 800; min-height: 44px; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.export { background: var(--ok); border-color: var(--ok); color: #fff; padding: 10px 22px; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--sub); font-weight: 500; }
+
+  /* 絵 */
+  .drop {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 18px 10px; text-align: center;
+    color: var(--sub); font-size: 14px; cursor: pointer; transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--accent); background: #fff3ee; }
+  .split { margin-top: 12px; font-size: 14px; font-weight: 800; }
+  .split .seg { margin-top: 4px; }
+  .split .seg button { font-size: 14px; padding: 6px 4px; }
+  .images { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .thumb {
+    position: relative; aspect-ratio: 1; border-radius: 10px; border: 2px solid transparent;
+    background: var(--checker); cursor: pointer; overflow: hidden; padding: 0; min-height: 0;
+  }
+  .thumb canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .thumb.sel { border-color: var(--sel); }
+  .thumb .del {
+    position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; min-height: 0; padding: 0;
+    border-radius: 50%; font-size: 12px; line-height: 1; display: none; background: rgba(255,255,255,.9);
+  }
+  .thumb:hover .del, .thumb.sel .del { display: block; }
+  .tol { margin-top: 12px; }
+  .tol label { font-size: 14px; display: flex; justify-content: space-between; }
+
+  /* スタンプ一覧 */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .cell {
+    position: relative; aspect-ratio: 370 / 320; border-radius: 10px; border: 2px solid var(--line);
+    background: var(--checker); padding: 0; min-height: 0; overflow: hidden;
+  }
+  .cell canvas { width: 100%; height: 100%; display: block; }
+  .cell.sel { border-color: var(--sel); box-shadow: 0 0 0 3px #ffd9cc; }
+  .cell.dragging { opacity: .4; }
+  .cell.dropover { border-color: var(--sel); border-style: dashed; }
+  .cell .no {
+    position: absolute; left: 4px; top: 2px; font-size: 12px; color: var(--sub); font-weight: 800;
+  }
+  .cell .tag {
+    position: absolute; left: 26px; top: 4px; font-size: 11px; line-height: 1.6; background: var(--ink); color: #fff;
+    border-radius: 6px; padding: 0 6px; font-weight: 500;
+  }
+  .empty { color: var(--sub); text-align: center; padding: 40px 10px; font-size: 15px; }
+
+  /* 編集 */
+  .preview { width: 100%; aspect-ratio: 370 / 320; border-radius: 12px; background: var(--checker); display: block; border: 1px solid var(--line); }
+  .field { margin-top: 14px; }
+  .field > label { display: block; font-size: 14px; font-weight: 800; margin-bottom: 4px; }
+  .field select, .field textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff;
+  }
+  textarea { resize: vertical; min-height: 64px; line-height: 1.5; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  input[type=color] { width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 2px; background: #fff; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-radius: 0; font-weight: 500; }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .decos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .decos button { font-weight: 500; font-size: 14px; padding: 6px; }
+  .decos button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 15px; cursor: pointer; }
+  .check input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .roles { display: flex; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .roles button { flex: 1; font-size: 14px; font-weight: 500; }
+
+  /* メイン・タブ画像 */
+  .rolebox { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .rolebox .role { display: flex; gap: 10px; align-items: center; flex: 1 1 240px; min-width: 0; }
+  .rolebox canvas { background: var(--checker); border: 2px solid var(--line); border-radius: 8px; flex: none; }
+  .rolebox canvas.dropover { border-color: var(--sel); border-style: dashed; }
+  .rolebox b { display: block; font-size: 14px; }
+  .rolebox small { display: block; color: var(--sub); font-size: 13px; line-height: 1.5; }
+  .rolebox button { min-height: 0; padding: 4px 10px; font-size: 13px; font-weight: 500; margin-top: 4px; }
+  .artbtns { display: flex; gap: 8px; margin-top: 8px; }
+  .artbtns button { flex: 1; font-size: 13px; font-weight: 500; padding: 6px 4px; }
+
+  /* 申請の準備 */
+  #submit { grid-column: 1 / -1; }
+  .sub-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+  .sub-grid h3 { font-size: 15px; font-weight: 800; margin: 0 0 6px; }
+  .sub-grid h3 + .hint { margin-top: 0; }
+  .ready { font-size: 13px; font-weight: 800; border-radius: 999px; padding: 2px 12px; background: #f1ece4; color: var(--sub); }
+  .ready.ok { background: #e3f6ec; color: var(--ok); }
+  .issues { list-style: none; padding: 0; margin: 12px 0 0; font-size: 14px; }
+  .issues li { padding: 6px 10px; border-radius: 8px; margin-bottom: 6px; line-height: 1.5; }
+  .issues .error { background: #fdecea; color: #b3261e; }
+  .issues .warn { background: #fff6dc; color: #7a5a00; }
+  .issues .pass { background: #e3f6ec; color: var(--ok); }
+  .issues .stale { background: #f1ece4; color: var(--sub); }
+  .talk {
+    margin-top: 10px; background: #8eabd8; border-radius: 12px; padding: 12px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px;
+  }
+  .talk button { position: relative; padding: 0; min-height: 0; border: 2px solid transparent; background: transparent; border-radius: 8px; }
+  .talk button.error { border-color: #e5484d; background: rgba(255,255,255,.35); }
+  .talk button.warn { border-color: #f5b800; background: rgba(255,255,255,.35); }
+  .talk img { width: 100%; display: block; }
+  .talk span { position: absolute; left: 4px; top: 0; font-size: 11px; color: #fff; font-weight: 800; text-shadow: 0 0 3px rgba(0,0,0,.5); }
+  .checks .check { align-items: flex-start; margin-top: 10px; line-height: 1.5; }
+  .checks .check input { flex: none; margin-top: 2px; }
+  .meta .field input[type=text] { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; }
+  .meta .field > label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .meta .cnt { font-weight: 500; color: var(--sub); font-size: 13px; }
+  .meta .cnt.over { color: #b3261e; font-weight: 800; }
+  .meta .copy { min-height: 0; padding: 2px 10px; font-size: 12px; font-weight: 500; }
+  .meta .bad input, .meta .bad textarea { border-color: #e5484d; }
+  .meta .lang { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 800; }
+
+  /* 消しゴム */
+  #eraser { border: 0; border-radius: 16px; padding: 0; width: min(960px, 96vw); max-height: 96vh; }
+  #eraser::backdrop { background: rgba(30, 25, 20, .55); }
+  .er-wrap { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+  .er-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .er-head b { font-size: 17px; }
+  .er-stage { background: #5b9bd5; border: 1px solid var(--line); border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
+  #erCanvas { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; touch-action: none; cursor: none; }
+  .er-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .er-tools .seg { min-width: 160px; }
+  .er-tools label { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 14px; font-weight: 800; flex: 1 1 200px; }
+  .er-tools button { min-height: 40px; font-size: 14px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
+    background: var(--ink); color: #fff; padding: 10px 20px; border-radius: 999px; font-size: 15px;
+    transition: opacity .2s, transform .2s; pointer-events: none; z-index: 20;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  :root { --checker: repeating-conic-gradient(#f1ece4 0% 25%, #ffffff 0% 50%) 50% / 16px 16px; }
+
+  @media (max-width: 1180px) {
+    main { grid-template-columns: 240px minmax(0, 1fr); }
+    #editor { grid-column: 1 / -1; }
+    #editor .inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+    .sub-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .sub-grid > :first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 720px) {
+    header { padding: 12px 16px; position: static; }
+    h1 small { display: block; margin: 0; }
+    main { grid-template-columns: 1fr; padding: 12px; }
+    #editor .inner { display: block; }
+    .sub-grid { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+    .images { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>LINEスタンプ工房<small>白背景の絵から、スタンプをまとめて作る</small></h1>
+  <div class="row" style="flex:0 1 auto">
+    <button id="openBtn">作業を開く</button>
+    <button id="saveBtn" disabled>作業を保存</button>
+    <input type="file" id="projectInput" accept=".stamp,application/json" hidden>
+    <button class="ghost" id="resetBtn">全部リセット</button>
+    <button class="export" id="exportBtn" disabled>ZIPで書き出す</button>
+  </div>
+</header>
+
+<main>
+  <section id="imagesPanel">
+    <h2><span class="num">1</span>絵を入れる</h2>
+    <div class="drop" id="drop" tabindex="0" role="button">
+      ここに画像をドラッグ<br>または<b>クリックして選ぶ</b>
+    </div>
+    <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    <div class="split">
+      <span>コマ割り</span>
+      <div class="seg" id="split">
+        <button data-v="1" class="on">1枚のまま</button><button data-v="2">2×2</button><button data-v="3">3×3</button>
+      </div>
+    </div>
+    <p class="hint">白い背景は自動で透明になります。2×2・3×3を選ぶと、1枚の画像をコマごとの絵に分けて入れます。</p>
+    <div class="images" id="images"></div>
+    <div id="putBox" hidden>
+      <button id="putBtn" style="width:100%;margin-top:10px"></button>
+      <div class="artbtns">
+        <button id="artMainBtn">メイン画像にする</button>
+        <button id="artTabBtn">タブ画像にする</button>
+      </div>
+      <p class="hint">絵をドラッグして「2」のスタンプや、メイン・タブ画像の見本に重ねても入れられます。</p>
+    </div>
+    <div class="tol" id="tolBox" hidden>
+      <button id="eraseBtn" style="width:100%;margin-bottom:12px">消しゴムで直す</button>
+      <label><span>背景の消し具合</span><span id="tolVal"></span></label>
+      <input type="range" id="tol" min="0" max="100" step="1">
+      <p class="hint">選んだ絵だけに効きます。フチに白が残るなら右へ、絵まで消えるなら左へ。</p>
+      <label class="check" style="margin-top:10px;font-size:14px"><input type="checkbox" id="clean">隣のコマのかけらを消す</label>
+      <p class="hint">コマの端にくっついた切れはしを自動で消します（初期はオフ）。絵の一部まで消えるときは外して、消しゴムで直してください。</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span>スタンプを並べる</h2>
+    <div class="toolbar">
+      <label for="count">個数</label>
+      <select id="count"></select>
+      <button class="primary" id="autoBtn" disabled>おまかせで埋める</button>
+      <button id="blankBtn">空のわくを並べる</button>
+      <label class="check" style="white-space:nowrap"><input type="checkbox" id="withWords">言葉と飾りも入れる</label>
+      <label for="font" style="margin-left:auto">文字の書体</label>
+      <select id="font">
+        <option value="'M PLUS Rounded 1c'">まるゴシック</option>
+        <option value="'Kosugi Maru'">こすぎ丸</option>
+        <option value="'Yusei Magic'">マジック手書き</option>
+        <option value="'Hachi Maru Pop'">はちまるポップ</option>
+        <option value="'Dela Gothic One'">極太ゴシック</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="hint" id="gridHint" hidden>スタンプをドラッグして別のスタンプに重ねると、順番を入れ替えられます。</p>
+    <div class="rolebox" id="rolebox" hidden>
+      <div class="role">
+        <canvas id="mainPrev" width="240" height="240" style="width:96px;height:96px"></canvas>
+        <div><b>メイン画像</b><small id="mainInfo"></small><button id="mainReset" hidden>スタンプから作るに戻す</button></div>
+      </div>
+      <div class="role">
+        <canvas id="tabPrev" width="96" height="74" style="width:96px;height:74px"></canvas>
+        <div><b>タブ画像</b><small id="tabInfo"></small><button id="tabReset" hidden>スタンプから作るに戻す</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="editor">
+    <h2><span class="num">3</span>1個ずつ直す <span id="editNo" style="color:var(--sub);font-weight:500"></span></h2>
+    <div class="inner">
+      <div>
+        <canvas class="preview" id="preview" width="370" height="320"></canvas>
+      </div>
+      <div id="fields">
+        <div class="field"><label for="fImage">絵</label><select id="fImage"></select></div>
+        <div class="field"><label for="fText">文字（改行で2行に）</label><textarea id="fText" rows="2"></textarea></div>
+        <div class="field row">
+          <div><label for="fColor" style="font-size:14px;font-weight:800">文字の色</label><input type="color" id="fColor"></div>
+          <div><label for="fStroke" style="font-size:14px;font-weight:800">フチの色</label><input type="color" id="fStroke"></div>
+        </div>
+        <div class="field"><label for="fSize">文字の大きさ</label><input type="range" id="fSize" min="24" max="100"></div>
+        <div class="field"><label>文字の位置</label>
+          <div class="seg" id="fPos"><button data-v="top">上</button><button data-v="bottom">下</button><button data-v="right">右（縦）</button><button data-v="left">左（縦）</button></div>
+        </div>
+        <div class="field"><label for="fScale">絵の大きさ</label><input type="range" id="fScale" min="50" max="150"></div>
+        <div class="field"><label class="check"><input type="checkbox" id="fFlip">左右を反転する</label></div>
+        <div class="field"><label>飾り</label>
+          <div class="decos" id="fDeco">
+            <button data-v="none">なし</button><button data-v="heart">ハート</button><button data-v="sparkle">キラキラ</button>
+            <button data-v="sweat">汗</button><button data-v="anger">怒りマーク</button><button data-v="surprise">!?</button>
+          </div>
+        </div>
+        <div class="roles">
+          <button id="swapPrev">◀ 前と入れ替え</button>
+          <button id="swapNext">後ろと入れ替え ▶</button>
+        </div>
+        <div class="roles">
+          <button id="asMain">メイン画像にする</button>
+          <button id="asTab">タブ画像にする</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="submit">
+    <h2><span class="num">4</span>申請の準備 <span class="ready" id="ready"></span></h2>
+    <div class="sub-grid">
+      <div>
+        <h3>規格のチェック</h3>
+        <p class="hint">書き出すものと同じ画像を作って、LINEの規格（大きさ・1MB以下・透明な背景・余白10px・個数など）に合うか調べます。</p>
+        <button class="primary" id="checkBtn" style="margin-top:10px" disabled>チェックする</button>
+        <ul class="issues" id="issues"></ul>
+        <div id="talkBox" hidden>
+          <h3 style="margin-top:14px">トーク画面での見え方</h3>
+          <p class="hint">押すと、そのスタンプを「3 1個ずつ直す」で開きます。赤は直す必要あり、黄色は確認してほしいものです。</p>
+          <div class="talk" id="talk"></div>
+        </div>
+      </div>
+      <div class="checks">
+        <h3>目で見て確認</h3>
+        <p class="hint">機械では判断できないところです。確かめたら印を付けてください。</p>
+        <div id="checks"></div>
+      </div>
+      <div class="meta">
+        <h3>申請用の文章</h3>
+        <p class="hint">LINEの数え方では、全角（日本語）は1字を2文字と数えます。「コピー」を押して申請画面に貼り付けてください。</p>
+        <div id="metaFields"></div>
+        <ul class="issues" id="metaIssues"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="eraser">
+  <div class="er-wrap">
+    <div class="er-head"><b>消しゴムで直す <span id="erName" style="font-weight:500;color:var(--sub)"></span></b>
+      <span class="hint" style="margin:0">いらない所をなぞって消します。うすく見えているのは消した所です。</span></div>
+    <div class="er-stage"><canvas id="erCanvas"></canvas></div>
+    <div class="er-tools">
+      <div class="seg" id="erMode"><button data-v="erase" class="on">消す</button><button data-v="restore">戻す</button></div>
+      <label>太さ <input type="range" id="erSize" min="6" max="120" value="40"></label>
+      <button id="erUndo">1つ前に戻す</button>
+      <button id="erClear">全部元に戻す</button>
+    </div>
+    <div class="er-tools" style="justify-content:flex-end">
+      <button class="ghost" id="erCancel">やめる</button>
+      <button class="primary" id="erOk">決定</button>
+    </div>
+  </div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="core.js"></script>
+<script>
+(() => {
+  'use strict';
+  const C = window.StampCore;
+  const $ = (id) => document.getElementById(id);
+  const MAX_SIDE = 1200;
+
+  // ---------- 状態 ----------
+  let state = { images: [], stickers: [], count: 16, font: "'M PLUS Rounded 1c'", sel: 0, mainIdx: 0, tabIdx: 0, selImage: null };
+  const cache = new Map(); // id -> { src: ImageData, proc: canvas }
+
+  // ---------- 保存（IndexedDB） ----------
+  const DB = { name: 'line-stamp-kobo', store: 'kv' };
+  function openDb() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(DB.name, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(DB.store);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function dbPut(key, val) {
+    const db = await openDb();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(DB.store, 'readwrite'); tx.objectStore(DB.store).put(val, key);
+      tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+    });
+  }
+  async function dbGet(key) {
+    const db = await openDb();
+    return new Promise((res, rej) => {
+      const r = db.transaction(DB.store).objectStore(DB.store).get(key);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  let saveTimer = null;
+  function save() {
+    if (typeof renderReady === 'function') renderReady();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => dbPut('state', state).catch((e) => console.warn('保存失敗', e)), 400);
+  }
+
+  // ---------- 画像処理 ----------
+  function newId() { return Math.random().toString(36).slice(2, 10); }
+
+  // 画像を読み込み、grid×grid のコマに分けて ImageData の配列で返す（各コマは長辺 MAX_SIDE 以下）
+  async function blobToImageDatas(blob, grid) {
+    const bmp = await createImageBitmap(blob);
+    // シート全体を（大きすぎれば縮めて）キャンバスに置き、白いすき間を探して切る
+    const k = Math.min(1, (grid > 1 ? 2400 : MAX_SIDE) / Math.max(bmp.width, bmp.height));
+    const sh = document.createElement('canvas');
+    sh.width = Math.round(bmp.width * k); sh.height = Math.round(bmp.height * k);
+    const sctx = sh.getContext('2d', { willReadFrequently: true });
+    sctx.drawImage(bmp, 0, 0, sh.width, sh.height);
+    bmp.close && bmp.close();
+    if (grid > 1) {
+      // まずキャラを1体ずつ見分けて切り出す（隣のキャラは白で消す）。見分けられなければ白いすき間で切る
+      const all = sctx.getImageData(0, 0, sh.width, sh.height);
+      const seg = C.segmentSheet(all.data, sh.width, sh.height, grid, grid);
+      if (seg) {
+        return seg.rects.map((r, i) => {
+          const cell = new ImageData(C.cropCell(all.data, sh.width, sh.height, seg, i), r.w, r.h);
+          const s = Math.min(1, MAX_SIDE / Math.max(r.w, r.h));
+          if (s === 1) return cell;
+          const src = document.createElement('canvas'); src.width = r.w; src.height = r.h; src.getContext('2d').putImageData(cell, 0, 0);
+          const w = Math.round(r.w * s), h = Math.round(r.h * s);
+          const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const ctx = cv.getContext('2d'); ctx.drawImage(src, 0, 0, w, h);
+          return ctx.getImageData(0, 0, w, h);
+        });
+      }
+    }
+    const rects = grid > 1
+      ? C.smartSplit(sctx.getImageData(0, 0, sh.width, sh.height).data, sh.width, sh.height, grid, grid)
+      : [{ x: 0, y: 0, w: sh.width, h: sh.height }];
+    return rects.map((r) => {
+      const s = Math.min(1, MAX_SIDE / Math.max(r.w, r.h));
+      const w = Math.round(r.w * s), h = Math.round(r.h * s);
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const ctx = cv.getContext('2d'); ctx.drawImage(sh, r.x, r.y, r.w, r.h, 0, 0, w, h);
+      return ctx.getImageData(0, 0, w, h);
+    });
+  }
+  async function blobToImageData(blob) { return (await blobToImageDatas(blob, 1))[0]; }
+  let splitN = 1;
+
+  // 消しゴムで消した所（不透明な所＝消す）を読み込む
+  async function loadMask(img) {
+    const c = cache.get(img.id); if (!c) return;
+    c.mask = null;
+    if (!img.mask) return;
+    const bmp = await createImageBitmap(img.mask);
+    const cv = document.createElement('canvas'); cv.width = c.src.width; cv.height = c.src.height;
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height); bmp.close && bmp.close();
+    c.mask = cv;
+  }
+
+  function process(id) {
+    const img = state.images.find((i) => i.id === id), c = cache.get(id);
+    if (!img || !c) return;
+    const d = new ImageData(new Uint8ClampedArray(c.src.data), c.src.width, c.src.height);
+    C.removeWhiteBg(d.data, d.width, d.height, img.tol);
+    if (img.clean === true) C.removeEdgeFragments(d.data, d.width, d.height); // 隣のコマのかけらを消す
+    const full = document.createElement('canvas'); full.width = d.width; full.height = d.height;
+    const fg = full.getContext('2d', { willReadFrequently: true });
+    fg.putImageData(d, 0, 0);
+    // 消しゴムをかける前の絵（消しゴム画面で使う）
+    c.base = document.createElement('canvas'); c.base.width = d.width; c.base.height = d.height;
+    c.base.getContext('2d').drawImage(full, 0, 0);
+    let td = d;
+    if (c.mask) {
+      fg.globalCompositeOperation = 'destination-out'; fg.drawImage(c.mask, 0, 0); fg.globalCompositeOperation = 'source-over';
+      td = fg.getImageData(0, 0, d.width, d.height);
+    }
+    const b = C.trimBounds(td.data, td.width, td.height) || { x: 0, y: 0, w: d.width, h: d.height };
+    const out = document.createElement('canvas'); out.width = b.w; out.height = b.h;
+    out.getContext('2d').drawImage(full, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+    c.proc = out;
+  }
+
+  async function addFiles(files) {
+    const list = [...files].filter((f) => /^image\//.test(f.type));
+    if (!list.length) { toast('画像ファイルを選んでください'); return; }
+    toast(`${list.length}枚を読み込み中…`);
+    for (const f of list) {
+      try {
+        const srcs = await blobToImageDatas(f, splitN);
+        const base = f.name.replace(/\.[^.]+$/, '');
+        for (let k = 0; k < srcs.length; k++) {
+          const src = srcs[k];
+          // 保存用に縮小済みPNGを作る
+          const cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+          cv.getContext('2d').putImageData(src, 0, 0);
+          const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+          const id = newId();
+          state.images.push({ id, name: srcs.length > 1 ? `${base}_${k + 1}` : base, tol: 0, clean: false, blob });
+          cache.set(id, { src, proc: null });
+          process(id);
+          state.selImage = id;
+        }
+      } catch (e) {
+        console.error(e); toast(`読み込めませんでした: ${f.name}`);
+      }
+    }
+    renderAll(); save();
+    toast('背景を透明にしました');
+  }
+
+  // ---------- 描画 ----------
+  function stickerCanvas(st, w, h, opts) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    drawSticker(cv, st, opts); return cv;
+  }
+  function drawSticker(cv, st, opts) {
+    const c = st && cache.get(st.imageId);
+    C.renderSticker(cv.getContext('2d'), cv.width, cv.height, st || C.defaultSticker(null), c && c.proc, state.font, opts);
+  }
+
+  function renderImages() {
+    const box = $('images'); box.innerHTML = '';
+    for (const img of state.images) {
+      const b = document.createElement('div');
+      b.className = 'thumb' + (img.id === state.selImage ? ' sel' : '');
+      b.title = img.name; b.setAttribute('role', 'button'); b.tabIndex = 0;
+      const c = cache.get(img.id);
+      if (c && c.proc) {
+        const cv = document.createElement('canvas');
+        const r = C.fitRect(c.proc.width, c.proc.height, 160, 160);
+        cv.width = 160; cv.height = 160;
+        cv.getContext('2d').drawImage(c.proc, r.x, r.y, r.w, r.h);
+        b.appendChild(cv);
+      }
+      const del = document.createElement('button');
+      del.className = 'del'; del.textContent = '✕'; del.title = 'この絵を外す';
+      del.onclick = (e) => { e.stopPropagation(); removeImage(img.id); };
+      b.appendChild(del);
+      b.onclick = () => { state.selImage = img.id; renderImages(); save(); };
+      // ドラッグして「2」のスタンプに重ねると、その絵を入れる
+      b.draggable = true;
+      b.ondragstart = (e) => { dragImage = img.id; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', img.name); };
+      b.ondragend = () => { dragImage = null; };
+      box.appendChild(b);
+    }
+    const sel = state.images.find((i) => i.id === state.selImage);
+    $('tolBox').hidden = !sel;
+    if (sel) { $('tol').value = sel.tol; $('tolVal').textContent = sel.tol; $('clean').checked = sel.clean === true; }
+    $('autoBtn').disabled = !state.images.length;
+    updatePutBtn();
+  }
+
+  function updatePutBtn() {
+    const img = state.images.find((i) => i.id === state.selImage);
+    $('putBox').hidden = !img;
+    if (!img) return;
+    $('putBtn').textContent = state.stickers.length
+      ? `選んだ絵を ${String(state.sel + 1).padStart(2, '0')}番 に入れる`
+      : `空のわくを並べて 01番 に入れる`;
+  }
+
+  // i番のスタンプに絵を入れる（文字や飾りはそのまま）。スタンプがまだ無ければ空のわくを並べてから入れる。
+  function putImage(i, id) {
+    if (!id || !cache.has(id)) return;
+    if (!state.stickers.length) {
+      state.stickers = Array.from({ length: state.count }, () => C.defaultSticker(null));
+      state.mainIdx = 0; state.tabIdx = 0; i = 0;
+    }
+    const st = state.stickers[i]; if (!st) return;
+    st.imageId = id; state.sel = i;
+    renderAll(); save();
+    toast(`${String(i + 1).padStart(2, '0')}番に絵を入れました`);
+  }
+
+  function removeImage(id) {
+    const used = state.stickers.filter((s) => s.imageId === id).length;
+    const msg = used ? `この絵は${used}個のスタンプで使われています。外すとそのスタンプは絵なしになります。外しますか？` : 'この絵を外しますか？';
+    if (!confirm(msg)) return;
+    state.images = state.images.filter((i) => i.id !== id);
+    cache.delete(id);
+    if (state.mainArt === id) state.mainArt = null;
+    if (state.tabArt === id) state.tabArt = null;
+    if (state.selImage === id) state.selImage = state.images[0] ? state.images[0].id : null;
+    renderAll(); save();
+  }
+
+  // ---------- メイン・タブ画像 ----------
+  // 専用の絵（「1」の絵）が決まっていればその id、なければ null
+  function artFor(kind) {
+    const id = state[kind + 'Art'];
+    return id && cache.has(id) ? id : null;
+  }
+  // メイン・タブ画像の元になるスタンプ。専用の絵なら、文字も飾りもない絵だけのスタンプ。
+  function roleSticker(kind) {
+    const art = artFor(kind);
+    if (art) return C.defaultSticker(art);
+    return state.stickers[kind === 'main' ? state.mainIdx : state.tabIdx] || state.stickers[0];
+  }
+  function setArt(kind, id) {
+    state[kind + 'Art'] = id;
+    renderGrid(); renderRoles(); save();
+    toast(id ? `この絵を${kind === 'main' ? 'メイン' : 'タブ'}画像にしました` : 'スタンプから作るように戻しました');
+  }
+  function renderRoles() {
+    const has = state.stickers.length || artFor('main') || artFor('tab');
+    $('rolebox').hidden = !has;
+    if (!has) return;
+    for (const kind of ['main', 'tab']) {
+      const art = artFor(kind), st = roleSticker(kind);
+      drawSticker($(kind + 'Prev'), st, kind === 'tab' ? { noText: true } : undefined);
+      const idx = kind === 'main' ? state.mainIdx : state.tabIdx;
+      const img = art && state.images.find((i) => i.id === art);
+      $(kind + 'Info').textContent = art ? `専用の絵：${img ? img.name : ''}`
+        : `${String(idx + 1).padStart(2, '0')}番のスタンプから作る${kind === 'tab' ? '（文字は外す）' : ''}`;
+      $(kind + 'Reset').hidden = !art;
+    }
+  }
+
+  function renderGrid() {
+    const grid = $('grid'); grid.innerHTML = '';
+    if (!state.stickers.length) {
+      grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${state.images.length
+        ? '「おまかせで埋める」を押すと、' + state.count + '個のスタンプが並びます。'
+        : 'まず左の「1 絵を入れる」に画像を入れてください。'}${state.images.length
+        ? '<br>自分で1個ずつ入れるときは「空のわくを並べる」を押すか、絵をここへドラッグしてください。' : ''}</div>`;
+      return;
+    }
+    state.stickers.forEach((st, i) => {
+      const b = document.createElement('button');
+      b.className = 'cell' + (i === state.sel ? ' sel' : '');
+      b.setAttribute('aria-label', `${i + 1}番 ${st.text}`);
+      const cv = document.createElement('canvas'); cv.width = 370; cv.height = 320;
+      drawSticker(cv, st); b.appendChild(cv);
+      const no = document.createElement('span'); no.className = 'no'; no.textContent = String(i + 1).padStart(2, '0');
+      b.appendChild(no);
+      const tags = [i === state.mainIdx && !artFor('main') && 'メイン', i === state.tabIdx && !artFor('tab') && 'タブ'].filter(Boolean);
+      if (tags.length) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = tags.join('・'); b.appendChild(t); }
+      b.onclick = () => { state.sel = i; renderGrid(); renderEditor(); save(); };
+      // ドラッグで別のスタンプに重ねると入れ替え
+      b.draggable = true;
+      b.ondragstart = (e) => { dragFrom = i; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); };
+      b.ondragend = () => { dragFrom = -1; b.classList.remove('dragging'); };
+      b.ondragover = (e) => { if (dragFrom < 0 && !dragImage) return; e.preventDefault(); e.stopPropagation(); b.classList.add('dropover'); };
+      b.ondragleave = () => b.classList.remove('dropover');
+      b.ondrop = (e) => {
+        if (dragImage) { e.preventDefault(); e.stopPropagation(); const id = dragImage; dragImage = null; putImage(i, id); return; }
+        if (dragFrom < 0) return; e.preventDefault(); e.stopPropagation(); swapTo(dragFrom, i); dragFrom = -1;
+      };
+      grid.appendChild(b);
+    });
+  }
+
+  let dragFrom = -1, dragImage = null;
+  function swapTo(a, b) {
+    if (!C.swapStickers(state, a, b)) return;
+    renderGrid(); renderEditor(); save();
+    toast(`${String(a + 1).padStart(2, '0')}番と${String(b + 1).padStart(2, '0')}番を入れ替えました`);
+  }
+
+  function refreshCell(i) {
+    const cell = $('grid').children[i];
+    const cv = cell && cell.querySelector('canvas');
+    if (cv) drawSticker(cv, state.stickers[i]);
+  }
+
+  function renderEditor() {
+    const st = state.stickers[state.sel];
+    const fields = $('fields');
+    fields.querySelectorAll('input,select,textarea,button').forEach((el) => (el.disabled = !st));
+    $('editNo').textContent = st ? `${String(state.sel + 1).padStart(2, '0')}番` : '';
+    updatePutBtn();
+    $('swapPrev').disabled = !st || state.sel === 0;
+    $('swapNext').disabled = !st || state.sel >= state.stickers.length - 1;
+    $('gridHint').hidden = state.stickers.length < 2;
+    drawSticker($('preview'), st);
+    if (!st) { $('fText').value = ''; return; }
+    const sel = $('fImage'); sel.innerHTML = '<option value="">（絵なし）</option>';
+    for (const img of state.images) {
+      const o = document.createElement('option'); o.value = img.id; o.textContent = img.name; sel.appendChild(o);
+    }
+    sel.value = cache.has(st.imageId) ? st.imageId : '';
+    $('fText').value = st.text; $('fColor').value = st.textColor; $('fStroke').value = st.strokeColor;
+    $('fSize').value = st.fontSize; $('fScale').value = Math.round(st.scale * 100); $('fFlip').checked = st.flip;
+    $('fPos').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.textPos));
+    $('fDeco').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.deco));
+  }
+
+  function renderAll() {
+    renderImages(); renderGrid(); renderEditor();
+    $('exportBtn').disabled = !state.stickers.length || !state.images.length;
+    $('saveBtn').disabled = !state.images.length && !state.stickers.length;
+    $('count').value = state.count; $('font').value = state.font;
+    $('checkBtn').disabled = !state.stickers.length;
+    renderRoles();
+    renderSubmit();
+  }
+
+  function update(patch) {
+    const st = state.stickers[state.sel]; if (!st) return;
+    Object.assign(st, patch);
+    drawSticker($('preview'), st); refreshCell(state.sel); renderRoles(); save();
+  }
+
+  // ---------- 書き出し ----------
+  async function canvasToBytes(cv) {
+    const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  // 書き出す画像を作る（ZIP書き出しとチェックで共通）
+  async function buildFiles() {
+    await ensureFont();
+    const files = [];
+    const S = C.STICKER_SIZE;
+    for (let i = 0; i < state.stickers.length; i++) {
+      const st = state.stickers[i], cv = stickerCanvas(st, S.w, S.h);
+      files.push({ name: String(i + 1).padStart(2, '0') + '.png', kind: 'sticker', no: i + 1, st, cv });
+    }
+    const mainSt = roleSticker('main'), tabSt = roleSticker('tab');
+    files.push({ name: 'main.png', kind: 'main', st: mainSt, cv: stickerCanvas(mainSt, C.MAIN.w, C.MAIN.h) });
+    files.push({ name: 'tab.png', kind: 'tab', st: tabSt, cv: stickerCanvas(tabSt, C.TAB.w, C.TAB.h, { noText: true }) });
+    // PNGへの変換は同時に進める
+    const datas = await Promise.all(files.map((f) => canvasToBytes(f.cv)));
+    files.forEach((f, i) => { f.data = datas[i]; });
+    return files;
+  }
+
+  async function exportZip() {
+    if (!state.stickers.length) return;
+    const btn = $('exportBtn'); btn.disabled = true; btn.textContent = '書き出し中…';
+    try {
+      const files = await buildFiles();
+      const zip = C.makeZip(files);
+      const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
+      const a = document.createElement('a'); a.href = url; a.download = 'line_stamps.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast(`${files.length}枚をZIPにまとめました`);
+    } catch (e) {
+      console.error(e); toast('書き出しに失敗しました');
+    } finally {
+      btn.textContent = 'ZIPで書き出す'; btn.disabled = false;
+    }
+  }
+
+  // ---------- 作業ファイルの保存・読み込み ----------
+  function blobToBase64(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error);
+      r.readAsDataURL(blob);
+    });
+  }
+  function downloadBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  async function saveProject() {
+    try {
+      const pngs = {};
+      const masks = {};
+      for (const img of state.images) {
+        pngs[img.id] = await blobToBase64(img.blob);
+        if (img.mask) masks[img.id] = await blobToBase64(img.mask);
+      }
+      const text = C.packProject(state, pngs, masks);
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+      downloadBlob(new Blob([text], { type: 'application/json' }), `line_stamp_作業_${stamp}.stamp`);
+      toast('作業ファイルを保存しました');
+    } catch (e) {
+      console.error(e); toast('保存に失敗しました');
+    }
+  }
+
+  async function openProject(file) {
+    try {
+      const p = C.unpackProject(await file.text());
+      if ((state.images.length || state.stickers.length) &&
+        !confirm('今の作業は、開いたファイルの内容に置きかわります。よろしいですか？')) return;
+      toast('作業ファイルを開いています…');
+      const images = [];
+      cache.clear();
+      for (const im of p.images) {
+        const blob = await (await fetch('data:image/png;base64,' + im.png)).blob();
+        const mask = im.mask ? await (await fetch('data:image/png;base64,' + im.mask)).blob() : null;
+        const img = { id: im.id, name: im.name, tol: im.tol, clean: im.clean, blob, mask };
+        images.push(img);
+        cache.set(im.id, { src: await blobToImageData(blob), proc: null });
+        await loadMask(img);
+      }
+      state = Object.assign({ images: [], stickers: [], count: 16, font: state.font, sel: 0, mainIdx: 0, tabIdx: 0, selImage: null },
+        p.state, { images });
+      for (const im of images) process(im.id);
+      await dbPut('state', state);
+      renderAll(); refreshFontSoon();
+      toast(`開きました（絵${images.length}枚・スタンプ${state.stickers.length}個）`);
+    } catch (e) {
+      console.error(e); toast(e.message && /作業ファイル|新しい版/.test(e.message) ? e.message : '開けませんでした');
+    }
+  }
+
+  // 日本語フォントは文字ごとに分割配信されるため、実際に使う文字を指定して読み込む
+  async function ensureFont() {
+    const text = state.stickers.map((s) => s.text).join('') + '!?あいう';
+    await Promise.all([800, 900].map((wt) => document.fonts.load(`${wt} 40px ${state.font}`, text)))
+      .catch(() => {}); // 読めないときは標準フォントで続ける
+  }
+  let fontTimer;
+  function refreshFontSoon() {
+    clearTimeout(fontTimer);
+    fontTimer = setTimeout(async () => { await ensureFont(); renderGrid(); renderEditor(); }, 500);
+  }
+
+  // ---------- 申請の準備 ----------
+  const CHECKS = [
+    ['rights', '絵はすべて自分で作ったもの。他人のキャラクター・ロゴ・写真・イラストを使っていない'],
+    ['people', '実在の人物（有名人など）の顔や名前を使っていない'],
+    ['typo', '文字に誤字・脱字がない'],
+    ['manners', '人を傷つける言葉や、不快・過激な表現がない'],
+    ['readable', '小さく表示しても、絵と文字がはっきり分かる'],
+    ['face', 'メイン画像・タブ画像が、セットの顔として分かりやすい'],
+  ];
+  const META = [
+    ['creator', 'クリエイター名', 'creator', 'input', ''],
+    ['copyright', 'コピーライト（半角英数字）', 'copyright', 'input', '(C)2026 Your Name'],
+    ['titleJa', 'タイトル', 'title', 'input', '', '日本語'],
+    ['descJa', '説明文', 'desc', 'textarea', ''],
+    ['titleEn', 'Title', 'title', 'input', '', '英語（海外でも売るときに入れる）'],
+    ['descEn', 'Description', 'desc', 'textarea', ''],
+  ];
+  let lastCheck = null; // { sig, issues }
+
+  function workSig() {
+    return JSON.stringify([state.stickers, state.mainIdx, state.tabIdx, state.mainArt, state.tabArt, state.font, state.images.map((i) => [i.id, i.tol])]);
+  }
+
+  function renderReady() {
+    const meta = state.meta || {}, checks = state.checks || {};
+    const fresh = lastCheck && lastCheck.sig === workSig();
+    const specOk = fresh && !lastCheck.issues.some((i) => i.level === 'error');
+    const nChecked = CHECKS.filter(([k]) => checks[k]).length;
+    const metaOk = !C.checkMeta(meta).length;
+    const all = specOk && nChecked === CHECKS.length && metaOk;
+    const el = $('ready');
+    el.className = 'ready' + (all ? ' ok' : '');
+    el.textContent = all ? '申請の準備OK' :
+      `規格 ${fresh ? (specOk ? '✔' : '✖') : '未チェック'} ・ 目で確認 ${nChecked}/${CHECKS.length} ・ 文章 ${metaOk ? '✔' : '✖'}`;
+    if (lastCheck && !fresh && !$('issues').querySelector('.stale')) {
+      const li = document.createElement('li'); li.className = 'stale';
+      li.textContent = 'チェックのあとに内容が変わりました。もう一度「チェックする」を押してください。';
+      $('issues').prepend(li);
+    }
+  }
+
+  function renderSubmit() {
+    state.meta = state.meta || {}; state.checks = state.checks || {};
+    const box = $('checks'); box.innerHTML = '';
+    for (const [k, label] of CHECKS) {
+      const l = document.createElement('label'); l.className = 'check';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!state.checks[k];
+      cb.onchange = () => { state.checks[k] = cb.checked; save(); };
+      l.append(cb, document.createTextNode(label)); box.appendChild(l);
+    }
+    const mf = $('metaFields'); mf.innerHTML = '';
+    for (const [k, label, lim, tag, ph, lang] of META) {
+      if (lang) { const h = document.createElement('div'); h.className = 'lang'; h.textContent = lang; mf.appendChild(h); }
+      const f = document.createElement('div'); f.className = 'field'; f.dataset.k = k;
+      const lab = document.createElement('label'); lab.htmlFor = 'm_' + k;
+      const name = document.createElement('span'); name.textContent = label;
+      const cnt = document.createElement('span'); cnt.className = 'cnt';
+      const copy = document.createElement('button'); copy.className = 'copy'; copy.type = 'button'; copy.textContent = 'コピー';
+      const right = document.createElement('span'); right.style.cssText = 'display:flex;gap:8px;align-items:center'; right.append(cnt, copy);
+      lab.append(name, right);
+      const inp = document.createElement(tag); inp.id = 'm_' + k; if (tag === 'input') inp.type = 'text';
+      if (tag === 'textarea') inp.rows = 3;
+      inp.placeholder = ph; inp.value = state.meta[k] || '';
+      const max = C.LIMITS[lim];
+      const upd = () => { const n = C.lineTextLength(inp.value); cnt.textContent = `${n} / ${max}`; cnt.classList.toggle('over', n > max); };
+      inp.oninput = () => { state.meta[k] = inp.value; upd(); renderMetaIssues(); save(); };
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(inp.value); toast(`${label}をコピーしました`); }
+        catch (e) { inp.select(); toast('コピーできませんでした。選んだ文字を Ctrl+C でコピーしてください'); }
+      };
+      upd(); f.append(lab, inp); mf.appendChild(f);
+    }
+    renderMetaIssues(); renderReady();
+  }
+
+  function renderMetaIssues() {
+    const issues = C.checkMeta(state.meta);
+    const bad = new Set(issues.map((i) => i.field));
+    $('metaFields').querySelectorAll('.field').forEach((f) => f.classList.toggle('bad', bad.has(f.dataset.k)));
+    $('metaIssues').innerHTML = issues.length ? issues.map((i) => `<li class="error">${esc(i.msg)}</li>`).join('')
+      : '<li class="pass">文章は規格に合っています</li>';
+  }
+
+  function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  async function runCheck() {
+    const btn = $('checkBtn'); btn.disabled = true; btn.textContent = 'チェック中…';
+    try {
+      const sig = workSig();
+      const files = await buildFiles();
+      const items = files.map((f) => {
+        const d = f.cv.getContext('2d').getImageData(0, 0, f.cv.width, f.cv.height);
+        return { no: f.no, label: f.name, kind: f.kind, w: f.cv.width, h: f.cv.height, bytes: f.data.length,
+          hasImage: !!(f.st && cache.has(f.st.imageId)), key: JSON.stringify(f.st),
+          pix: C.analyzePixels(d.data, d.width, d.height, f.kind === 'sticker' ? C.STICKER_SIZE.margin : 0) };
+      });
+      const issues = C.checkStickerSet(items, state.count);
+      lastCheck = { sig, issues };
+      const nErr = issues.filter((i) => i.level === 'error').length, nWarn = issues.length - nErr;
+      $('issues').innerHTML = (issues.length ? '' : '<li class="pass">すべて規格に合っています</li>') +
+        issues.map((i) => `<li class="${i.level}">${i.level === 'error' ? '✖' : '⚠'} ${esc(i.label ? i.label + '：' : '')}${esc(i.msg)}</li>`).join('');
+      const talk = $('talk'); talk.innerHTML = '';
+      for (const f of files.filter((x) => x.kind === 'sticker')) {
+        const lv = issues.filter((i) => i.no === f.no).map((i) => i.level);
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = lv.includes('error') ? 'error' : lv.length ? 'warn' : '';
+        b.title = `${f.name} を直す`;
+        const im = document.createElement('img'); im.src = f.cv.toDataURL('image/png'); im.alt = f.name;
+        const n = document.createElement('span'); n.textContent = String(f.no).padStart(2, '0');
+        b.append(im, n);
+        b.onclick = () => { state.sel = f.no - 1; renderGrid(); renderEditor(); save(); $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        talk.appendChild(b);
+      }
+      $('talkBox').hidden = false;
+      renderReady();
+      toast(nErr ? `直す必要があるものが${nErr}件あります` : nWarn ? `確認してほしいものが${nWarn}件あります` : '規格に合っています');
+    } catch (e) {
+      console.error(e); toast('チェックに失敗しました');
+    } finally {
+      btn.textContent = 'チェックする'; btn.disabled = !state.stickers.length;
+    }
+  }
+
+  // ---------- 小物 ----------
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function resizeStickers(n) {
+    state.count = n;
+    if (state.stickers.length > n) {
+      if (!confirm(`${n}個に減らすと、${n + 1}番以降のスタンプが消えます。よろしいですか？`)) { $('count').value = state.stickers.length; state.count = state.stickers.length; return; }
+      state.stickers.length = n;
+    } else if (state.stickers.length && state.stickers.length < n) {
+      const ids = state.images.map((i) => i.id);
+      const more = ids.length
+        ? C.autoFill(n, ids, { words: $('withWords').checked }).slice(state.stickers.length)
+        : Array.from({ length: n - state.stickers.length }, () => C.defaultSticker(null));
+      state.stickers.push(...more);
+      refreshFontSoon();
+    }
+    state.sel = Math.min(state.sel, Math.max(0, state.stickers.length - 1));
+    state.mainIdx = Math.min(state.mainIdx, Math.max(0, n - 1));
+    state.tabIdx = Math.min(state.tabIdx, Math.max(0, n - 1));
+    renderAll(); save();
+  }
+
+  // ---------- 消しゴム ----------
+  const er = { img: null, mask: null, view: null, tmp: null, undo: [], mode: 'erase', down: false, last: null, pos: null };
+  function erOpen() {
+    const img = state.images.find((i) => i.id === state.selImage), c = img && cache.get(img.id);
+    if (!c || !c.base) return;
+    const W = c.base.width, H = c.base.height, cv = $('erCanvas');
+    cv.width = W; cv.height = H;
+    er.img = img; er.undo = []; er.down = false; er.pos = null;
+    er.mask = document.createElement('canvas'); er.mask.width = W; er.mask.height = H;
+    if (c.mask) er.mask.getContext('2d').drawImage(c.mask, 0, 0);
+    er.tmp = document.createElement('canvas'); er.tmp.width = W; er.tmp.height = H;
+    $('erName').textContent = img.name;
+    $('eraser').showModal();
+    erDraw();
+  }
+  function erDraw() {
+    const c = cache.get(er.img.id), cv = $('erCanvas'), g = cv.getContext('2d');
+    const t = er.tmp.getContext('2d');
+    t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, cv.width, cv.height); t.drawImage(c.base, 0, 0);
+    t.globalCompositeOperation = 'destination-out'; t.drawImage(er.mask, 0, 0); t.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.globalAlpha = 0.3; g.drawImage(c.base, 0, 0); g.globalAlpha = 1;   // 消した所はうすく見せる
+    g.drawImage(er.tmp, 0, 0);
+    if (er.pos) {
+      g.beginPath(); g.arc(er.pos.x, er.pos.y, erRadius(), 0, Math.PI * 2);
+      g.lineWidth = Math.max(1.5, cv.width / cv.getBoundingClientRect().width * 1.5);
+      g.strokeStyle = er.mode === 'erase' ? '#e5484d' : '#1fa463'; g.stroke();
+    }
+  }
+  function erRadius() {
+    const cv = $('erCanvas'); return Number($('erSize').value) / 2 * (cv.width / cv.getBoundingClientRect().width);
+  }
+  function erPoint(ev) {
+    const cv = $('erCanvas'), r = cv.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) * cv.width / r.width, y: (ev.clientY - r.top) * cv.height / r.height };
+  }
+  function erStroke(a, b) {
+    const g = er.mask.getContext('2d');
+    g.globalCompositeOperation = er.mode === 'erase' ? 'source-over' : 'destination-out';
+    g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = erRadius() * 2;
+    g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    g.beginPath(); g.arc(b.x, b.y, erRadius(), 0, Math.PI * 2); g.fill();
+    g.globalCompositeOperation = 'source-over';
+  }
+  function erPushUndo() {
+    er.undo.push(er.mask.getContext('2d').getImageData(0, 0, er.mask.width, er.mask.height));
+    if (er.undo.length > 15) er.undo.shift();
+  }
+  async function erSave() {
+    const img = er.img, c = cache.get(img.id);
+    const d = er.mask.getContext('2d').getImageData(0, 0, er.mask.width, er.mask.height).data;
+    let any = false; for (let i = 3; i < d.length; i += 4) if (d[i]) { any = true; break; }
+    if (any) {
+      c.mask = document.createElement('canvas'); c.mask.width = er.mask.width; c.mask.height = er.mask.height;
+      c.mask.getContext('2d').drawImage(er.mask, 0, 0);
+      img.mask = await new Promise((r) => er.mask.toBlob(r, 'image/png'));
+    } else { c.mask = null; img.mask = null; }
+    $('eraser').close();
+    process(img.id); renderImages(); renderGrid(); renderEditor(); renderRoles(); save();
+    toast(any ? '消しゴムで直しました' : '消しゴムを使わない状態に戻しました');
+  }
+  function bindEraser() {
+    const cv = $('erCanvas');
+    cv.onpointerdown = (ev) => {
+      ev.preventDefault(); cv.setPointerCapture(ev.pointerId);
+      erPushUndo(); er.down = true; er.last = erPoint(ev); er.pos = er.last;
+      erStroke(er.last, er.last); erDraw();
+    };
+    cv.onpointermove = (ev) => {
+      const p = erPoint(ev); er.pos = p;
+      if (er.down) { erStroke(er.last, p); er.last = p; }
+      erDraw();
+    };
+    cv.onpointerup = cv.onpointercancel = () => { er.down = false; };
+    cv.onpointerleave = () => { er.pos = null; if (!er.down) erDraw(); };
+    $('erMode').onclick = (ev) => {
+      const v = ev.target.dataset && ev.target.dataset.v; if (!v) return;
+      er.mode = v; $('erMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    };
+    $('erUndo').onclick = () => { const u = er.undo.pop(); if (u) { er.mask.getContext('2d').putImageData(u, 0, 0); erDraw(); } };
+    $('erClear').onclick = () => { erPushUndo(); er.mask.getContext('2d').clearRect(0, 0, er.mask.width, er.mask.height); erDraw(); };
+    $('erCancel').onclick = () => $('eraser').close();
+    $('erOk').onclick = erSave;
+    $('eraseBtn').onclick = erOpen;
+  }
+
+  // ---------- イベント ----------
+  function bind() {
+    bindEraser();
+    const sel = $('count');
+    C.SET_COUNTS.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = `${n}個`; sel.appendChild(o); });
+    sel.onchange = () => resizeStickers(Number(sel.value));
+
+    const drop = $('drop'), input = $('fileInput');
+    drop.onclick = () => input.click();
+    drop.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } };
+    input.onchange = () => { addFiles(input.files); input.value = ''; };
+    $('split').onclick = (e) => {
+      const v = e.target.dataset && e.target.dataset.v; if (!v) return;
+      splitN = Number(v);
+      $('split').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target));
+    };
+    ['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { if (dragFrom >= 0 || dragImage) return; e.preventDefault(); drop.classList.add('over'); }));
+    ['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => { e.preventDefault(); if (t === 'drop' || e.target === drop) drop.classList.remove('over'); }));
+    document.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+    let tolTimer;
+    $('tol').oninput = () => {
+      const img = state.images.find((i) => i.id === state.selImage); if (!img) return;
+      img.tol = Number($('tol').value); $('tolVal').textContent = img.tol;
+      clearTimeout(tolTimer);
+      tolTimer = setTimeout(() => { process(img.id); renderImages(); renderGrid(); renderEditor(); save(); }, 120);
+    };
+
+    $('putBtn').onclick = () => putImage(state.sel, state.selImage);
+    // スタンプがまだ無いときは、グリッドのどこに落としても 01番に入れる
+    $('grid').ondragover = (e) => { if (dragImage && !state.stickers.length) e.preventDefault(); };
+    $('grid').ondrop = (e) => {
+      if (!dragImage || state.stickers.length) return;
+      e.preventDefault(); e.stopPropagation(); const id = dragImage; dragImage = null; putImage(0, id);
+    };
+    $('blankBtn').onclick = () => {
+      if (state.stickers.length && !confirm('今のスタンプを全部、空のわくに置きかえます。よろしいですか？')) return;
+      state.stickers = Array.from({ length: state.count }, () => C.defaultSticker(null));
+      state.sel = 0; state.mainIdx = 0; state.tabIdx = 0;
+      renderAll(); save(); toast(`空のわくを${state.count}個並べました`);
+    };
+    $('clean').onchange = () => {
+      const img = state.images.find((i) => i.id === state.selImage); if (!img) return;
+      img.clean = $('clean').checked;
+      process(img.id); renderImages(); renderGrid(); renderEditor(); renderRoles(); save();
+      toast(img.clean ? 'かけらを消しました' : 'かけらを消すのをやめました');
+    };
+    $('autoBtn').onclick = () => {
+      if (state.stickers.length && !confirm('今のスタンプを全部置きかえます。よろしいですか？')) return;
+      state.stickers = C.autoFill(state.count, state.images.map((i) => i.id), { words: $('withWords').checked });
+      state.sel = 0; state.mainIdx = 0; state.tabIdx = 0;
+      renderAll(); save(); toast(`${state.count}個を並べました`); refreshFontSoon();
+    };
+    $('font').onchange = async () => {
+      state.font = $('font').value;
+      await ensureFont();
+      renderGrid(); renderEditor(); save();
+    };
+
+    $('fImage').onchange = (e) => update({ imageId: e.target.value || null });
+    $('fText').oninput = (e) => { update({ text: e.target.value }); refreshFontSoon(); };
+    $('fColor').oninput = (e) => update({ textColor: e.target.value });
+    $('fStroke').oninput = (e) => update({ strokeColor: e.target.value });
+    $('fSize').oninput = (e) => update({ fontSize: Number(e.target.value) });
+    $('fScale').oninput = (e) => update({ scale: Number(e.target.value) / 100 });
+    $('fFlip').onchange = (e) => update({ flip: e.target.checked });
+    $('fPos').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ textPos: v }); renderEditor(); } };
+    $('fDeco').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ deco: v }); renderEditor(); } };
+    $('swapPrev').onclick = () => swapTo(state.sel, state.sel - 1);
+    $('swapNext').onclick = () => swapTo(state.sel, state.sel + 1);
+    $('asMain').onclick = () => { state.mainIdx = state.sel; state.mainArt = null; renderGrid(); renderRoles(); save(); toast('メイン画像に決めました'); };
+    $('asTab').onclick = () => { state.tabIdx = state.sel; state.tabArt = null; renderGrid(); renderRoles(); save(); toast('タブ画像に決めました'); };
+    $('artMainBtn').onclick = () => setArt('main', state.selImage);
+    $('artTabBtn').onclick = () => setArt('tab', state.selImage);
+    $('mainReset').onclick = () => setArt('main', null);
+    $('tabReset').onclick = () => setArt('tab', null);
+    // 「1」の絵をメイン・タブの見本にドラッグしても設定できる
+    for (const kind of ['main', 'tab']) {
+      const cv = $(kind + 'Prev');
+      cv.ondragover = (e) => { if (!dragImage) return; e.preventDefault(); e.stopPropagation(); cv.classList.add('dropover'); };
+      cv.ondragleave = () => cv.classList.remove('dropover');
+      cv.ondrop = (e) => { if (!dragImage) return; e.preventDefault(); e.stopPropagation(); cv.classList.remove('dropover'); const id = dragImage; dragImage = null; setArt(kind, id); };
+    }
+
+    $('exportBtn').onclick = exportZip;
+    $('checkBtn').onclick = runCheck;
+    $('saveBtn').onclick = saveProject;
+    $('openBtn').onclick = () => $('projectInput').click();
+    $('projectInput').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openProject(f); };
+    $('resetBtn').onclick = async () => {
+      if (!confirm('入れた絵とスタンプを全部消して、最初からやり直します。よろしいですか？')) return;
+      state = { images: [], stickers: [], count: 16, font: state.font, sel: 0, mainIdx: 0, tabIdx: 0, selImage: null, meta: {}, checks: {}, mainArt: null, tabArt: null };
+      cache.clear(); lastCheck = null; $('issues').innerHTML = ''; $('talkBox').hidden = true; await dbPut('state', state); renderAll();
+    };
+  }
+
+  // ---------- 起動 ----------
+  async function start() {
+    // 保存データの復元が終わってから操作を受け付ける（読み込み中の操作が上書きされないように）
+    try {
+      const saved = await dbGet('state');
+      if (saved && Array.isArray(saved.images)) {
+        state = Object.assign(state, saved);
+        for (const img of state.images) {
+          try { cache.set(img.id, { src: await blobToImageData(img.blob), proc: null }); await loadMask(img); process(img.id); }
+          catch (e) { console.warn('復元できない絵', img.name, e); }
+        }
+      }
+    } catch (e) { console.warn('保存データを読めませんでした', e); }
+    bind();
+    renderAll();
+    // フォント読み込み後に描き直す
+    refreshFontSoon();
+  }
+  start();
+})();
+</script>
+</body>
+</html>
