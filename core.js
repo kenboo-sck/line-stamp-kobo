@@ -6,6 +6,13 @@
   const MAIN = { w: 240, h: 240 };
   const TAB = { w: 96, h: 74 };
   const SET_COUNTS = [8, 16, 24, 32, 40];
+  // 作るものの種類ごとの規格（スタンプ：creator.line.me/ja/guideline/sticker/、絵文字：/guideline/emoji/）
+  const KINDS = {
+    sticker: { name: 'スタンプ', w: 370, h: 320, margin: 10, exact: false, counts: SET_COUNTS, zipBytes: 60 * 1024 * 1024,
+      hasMain: true, zip: 'line_stamps.zip', fileName: (i) => String(i + 1).padStart(2, '0') + '.png' },
+    emoji: { name: '絵文字', w: 180, h: 180, margin: 0, exact: true, counts: Array.from({ length: 33 }, (_, i) => i + 8),
+      zipBytes: 20 * 1024 * 1024, hasMain: false, zip: 'line_emoji.zip', fileName: (i) => String(i + 1).padStart(3, '0') + '.png' },
+  };
 
   // ---------- 背景透明化 ----------
   // 画像の外周から「白に近い色」をたどって透明にする。キャラ内部の白は残る。
@@ -339,7 +346,7 @@
     return JSON.stringify({
       app: PROJECT_APP, version: PROJECT_VERSION, savedAt: new Date().toISOString(),
       state: { count: state.count, font: state.font, sel: state.sel, mainIdx: state.mainIdx,
-        tabIdx: state.tabIdx, selImage: state.selImage, stickers: state.stickers,
+        tabIdx: state.tabIdx, selImage: state.selImage, stickers: state.stickers, kind: state.kind || 'sticker',
         meta: state.meta || {}, checks: state.checks || {},
         mainArt: state.mainArt || null, tabArt: state.tabArt || null },
       images: state.images.map((i) => {
@@ -359,6 +366,7 @@
     if (!p.state || !Array.isArray(p.state.stickers) || !Array.isArray(p.images)) {
       throw new Error('作業ファイルが壊れています');
     }
+    if (p.state.kind !== 'emoji') p.state.kind = 'sticker';
     return { state: p.state, images: p.images };
   }
 
@@ -421,29 +429,35 @@
 
   // items: [{ no, label, kind:'sticker'|'main'|'tab', w, h, bytes, hasImage, key, pix }]
   // 返り値: [{ level:'error'|'warn', no, label, msg }]（no が null のものはセット全体の問題）
-  function checkStickerSet(items, count) {
+  // kind: 'sticker'（初期値）か 'emoji'
+  function checkStickerSet(items, count, kind) {
+    const K = KINDS[kind] || KINDS.sticker;
     const out = [];
     const add = (level, it, msg) => out.push({ level, no: it ? it.no : null, label: it ? it.label : '', msg });
-    const MAXS = { sticker: STICKER_SIZE, main: MAIN, tab: TAB };
+    const MAXS = { sticker: K, main: MAIN, tab: TAB };
     const stickers = items.filter((i) => i.kind === 'sticker');
-    if (!SET_COUNTS.includes(stickers.length)) add('error', null, `スタンプの数が${stickers.length}個です。${SET_COUNTS.join('・')}個のどれかにしてください`);
+    if (!K.counts.includes(stickers.length)) {
+      const range = K === KINDS.emoji ? '8〜40個にしてください' : `${K.counts.join('・')}個のどれかにしてください`;
+      add('error', null, `${K.name}の数が${stickers.length}個です。${range}`);
+    }
     const seen = new Map();
     let total = 0;
     for (const it of items) {
       total += it.bytes;
       const max = MAXS[it.kind];
-      if (it.w > max.w || it.h > max.h) add('error', it, `大きさが${it.w}×${it.h}です（上限 ${max.w}×${max.h}）`);
+      if (it.kind === 'sticker' && K.exact) { if (it.w !== max.w || it.h !== max.h) add('error', it, `大きさが${it.w}×${it.h}です（${max.w}×${max.h}にしてください）`); }
+      else if (it.w > max.w || it.h > max.h) add('error', it, `大きさが${it.w}×${it.h}です（上限 ${max.w}×${max.h}）`);
       if (it.kind === 'sticker' && (it.w % 2 || it.h % 2)) add('error', it, `大きさは偶数にしてください（${it.w}×${it.h}）`);
       if (it.bytes > LIMITS.fileBytes) add('error', it, `ファイルが1MBを超えています（${(it.bytes / 1048576).toFixed(1)}MB）`);
       if (!it.pix.opaque) { add('error', it, '何も描かれていません'); continue; }
       if (it.pix.opaque / it.pix.total > 0.95) add('error', it, '背景が透明になっていません');
       if (it.kind !== 'sticker') continue;
-      if (!it.hasImage) add('warn', it, '絵が入っていません（文字だけのスタンプです）');
-      if (it.pix.marginInk > 0) add('warn', it, `まわりの余白（10px）に絵や文字がはみ出しています`);
+      if (!it.hasImage) add('warn', it, `絵が入っていません（文字だけの${K.name}です）`);
+      if (K.margin && it.pix.marginInk > 0) add('warn', it, `まわりの余白（${K.margin}px）に絵や文字がはみ出しています`);
       if (seen.has(it.key)) add('warn', it, `${no2(seen.get(it.key))}番と同じ内容です`);
       else seen.set(it.key, it.no);
     }
-    if (total > LIMITS.zipBytes) add('error', null, 'ZIP全体が60MBを超えています');
+    if (total > K.zipBytes) add('error', null, `ZIP全体が${K.zipBytes / 1048576}MBを超えています`);
     return out;
   }
 
@@ -518,8 +532,9 @@
   // ctx: 2Dコンテキスト（w×hのキャンバス）。img: 切り抜き済みの絵（canvas/image）。
   function renderSticker(ctx, w, h, sticker, img, fontFamily, opts) {
     opts = opts || {};
-    const k = Math.min(w / STICKER_SIZE.w, h / STICKER_SIZE.h);
-    const m = Math.max(2, Math.round(STICKER_SIZE.margin * k));
+    const base = opts.spec || STICKER_SIZE;   // 絵文字は KINDS.emoji（余白なし）
+    const k = Math.min(w / base.w, h / base.h);
+    const m = base.margin ? Math.max(2, Math.round(base.margin * k)) : 0;
     const iw = w - m * 2, ih = h - m * 2;
     ctx.clearRect(0, 0, w, h);
     const font = fontFamily || 'sans-serif';
@@ -615,7 +630,7 @@
     }
   }
 
-  const api = { STICKER_SIZE, MAIN, TAB, SET_COUNTS, removeWhiteBg, trimBounds, fitRect, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
+  const api = { STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
     crc32, makeZip, PHRASES, PHRASE_STYLES, defaultSticker, autoFill, swapStickers, renderSticker,
     LIMITS, lineTextLength, checkMeta, analyzePixels, checkStickerSet, findCuts, smartSplit, removeEdgeFragments, segmentSheet, cropCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

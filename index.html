@@ -26,6 +26,8 @@
   }
   h1 { margin: 0; font-size: 22px; font-weight: 900; }
   h1 small { font-size: 13px; font-weight: 500; color: var(--sub); margin-left: 8px; }
+  #kindSeg { min-width: 200px; }
+  #kindSeg button { min-height: 40px; padding: 6px 16px; font-weight: 800; }
   h2 { font-size: 16px; font-weight: 800; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
   h2 .num {
     display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
@@ -72,11 +74,12 @@
   .tol { margin-top: 12px; }
   .tol label { font-size: 14px; display: flex; justify-content: space-between; }
 
+  [hidden] { display: none !important; }
   /* スタンプ一覧 */
   .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
   .cell {
-    position: relative; aspect-ratio: 370 / 320; border-radius: 10px; border: 2px solid var(--line);
+    position: relative; aspect-ratio: var(--ar, 370 / 320); border-radius: 10px; border: 2px solid var(--line);
     background: var(--checker); padding: 0; min-height: 0; overflow: hidden;
   }
   .cell canvas { width: 100%; height: 100%; display: block; }
@@ -93,7 +96,7 @@
   .empty { color: var(--sub); text-align: center; padding: 40px 10px; font-size: 15px; }
 
   /* 編集 */
-  .preview { width: 100%; aspect-ratio: 370 / 320; border-radius: 12px; background: var(--checker); display: block; border: 1px solid var(--line); }
+  .preview { width: 100%; aspect-ratio: var(--ar, 370 / 320); border-radius: 12px; background: var(--checker); display: block; border: 1px solid var(--line); }
   .field { margin-top: 14px; }
   .field > label { display: block; font-size: 14px; font-weight: 800; margin-bottom: 4px; }
   .field select, .field textarea {
@@ -205,7 +208,8 @@
 </head>
 <body>
 <header>
-  <h1>LINEスタンプ工房<small>白背景の絵から、スタンプをまとめて作る</small></h1>
+  <h1>LINEスタンプ工房<small>白背景の絵から、<span class="w">スタンプ</span>をまとめて作る</small></h1>
+  <div class="seg" id="kindSeg" role="group" aria-label="作るもの"><button data-v="sticker" class="on">スタンプ</button><button data-v="emoji">絵文字</button></div>
   <div class="row" style="flex:0 1 auto">
     <button id="openBtn">作業を開く</button>
     <button id="saveBtn" disabled>作業を保存</button>
@@ -236,7 +240,7 @@
         <button id="artMainBtn">メイン画像にする</button>
         <button id="artTabBtn">タブ画像にする</button>
       </div>
-      <p class="hint">絵をドラッグして「2」のスタンプや、メイン・タブ画像の見本に重ねても入れられます。</p>
+      <p class="hint">絵をドラッグして「2」の<span class="w">スタンプ</span>や、<span id="roleWord">メイン・タブ画像</span>の見本に重ねても入れられます。</p>
     </div>
     <div class="tol" id="tolBox" hidden>
       <button id="eraseBtn" style="width:100%;margin-bottom:12px">描き足し・消しゴム</button>
@@ -249,7 +253,7 @@
   </section>
 
   <section>
-    <h2><span class="num">2</span>スタンプを並べる</h2>
+    <h2><span class="num">2</span><span class="w">スタンプ</span>を並べる</h2>
     <div class="toolbar">
       <label for="count">個数</label>
       <select id="count"></select>
@@ -266,15 +270,15 @@
       </select>
     </div>
     <div class="grid" id="grid"></div>
-    <p class="hint" id="gridHint" hidden>スタンプをドラッグして別のスタンプに重ねると、順番を入れ替えられます。</p>
+    <p class="hint" id="gridHint" hidden><span class="w">スタンプ</span>をドラッグして別の<span class="w">スタンプ</span>に重ねると、順番を入れ替えられます。</p>
     <div class="rolebox" id="rolebox" hidden>
-      <div class="role">
+      <div class="role" id="mainRole">
         <canvas id="mainPrev" width="240" height="240" style="width:96px;height:96px"></canvas>
-        <div><b>メイン画像</b><small id="mainInfo"></small><button id="mainReset" hidden>スタンプから作るに戻す</button></div>
+        <div><b>メイン画像</b><small id="mainInfo"></small><button id="mainReset" hidden><span class="w">スタンプ</span>から作るに戻す</button></div>
       </div>
       <div class="role">
         <canvas id="tabPrev" width="96" height="74" style="width:96px;height:74px"></canvas>
-        <div><b>タブ画像</b><small id="tabInfo"></small><button id="tabReset" hidden>スタンプから作るに戻す</button></div>
+        <div><b>タブ画像</b><small id="tabInfo"></small><button id="tabReset" hidden><span class="w">スタンプ</span>から作るに戻す</button></div>
       </div>
     </div>
   </section>
@@ -320,12 +324,12 @@
     <div class="sub-grid">
       <div>
         <h3>規格のチェック</h3>
-        <p class="hint">書き出すものと同じ画像を作って、LINEの規格（大きさ・1MB以下・透明な背景・余白10px・個数など）に合うか調べます。</p>
+        <p class="hint" id="specHint">書き出すものと同じ画像を作って、LINEの規格（大きさ・1MB以下・透明な背景・余白10px・個数など）に合うか調べます。</p>
         <button class="primary" id="checkBtn" style="margin-top:10px" disabled>チェックする</button>
         <ul class="issues" id="issues"></ul>
         <div id="talkBox" hidden>
           <h3 style="margin-top:14px">トーク画面での見え方</h3>
-          <p class="hint">押すと、そのスタンプを「3 1個ずつ直す」で開きます。赤は直す必要あり、黄色は確認してほしいものです。</p>
+          <p class="hint">押すと、その<span class="w">スタンプ</span>を「3 1個ずつ直す」で開きます。赤は直す必要あり、黄色は確認してほしいものです。</p>
           <div class="talk" id="talk"></div>
         </div>
       </div>
@@ -377,7 +381,11 @@
   const MAX_SIDE = 1200;
 
   // ---------- 状態 ----------
-  let state = { images: [], stickers: [], count: 16, font: "'M PLUS Rounded 1c'", sel: 0, mainIdx: 0, tabIdx: 0, selImage: null };
+  let state = { kind: 'sticker', images: [], stickers: [], count: 16, font: "'M PLUS Rounded 1c'", sel: 0, mainIdx: 0, tabIdx: 0, selImage: null };
+  // 作るもの（スタンプ／絵文字）の規格と呼び名。作業はそれぞれ別に保存する
+  const K = () => C.KINDS[state.kind] || C.KINDS.sticker;
+  const WORD = () => K().name;
+  const dbKey = (kind) => (kind === 'emoji' ? 'state-emoji' : 'state');
   const cache = new Map(); // id -> { src: ImageData, proc: canvas }
 
   // ---------- 保存（IndexedDB） ----------
@@ -407,7 +415,7 @@
   function save() {
     if (typeof renderReady === 'function') renderReady();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => dbPut('state', state).catch((e) => console.warn('保存失敗', e)), 400);
+    saveTimer = setTimeout(() => dbPut(dbKey(state.kind), state).catch((e) => console.warn('保存失敗', e)), 400);
   }
 
   // ---------- 画像処理 ----------
@@ -524,7 +532,7 @@
   }
   function drawSticker(cv, st, opts) {
     const c = st && cache.get(st.imageId);
-    C.renderSticker(cv.getContext('2d'), cv.width, cv.height, st || C.defaultSticker(null), c && c.proc, state.font, opts);
+    C.renderSticker(cv.getContext('2d'), cv.width, cv.height, st || C.defaultSticker(null), c && c.proc, state.font, Object.assign({ spec: K() }, opts));
   }
 
   function renderImages() {
@@ -583,7 +591,7 @@
 
   function removeImage(id) {
     const used = state.stickers.filter((s) => s.imageId === id).length;
-    const msg = used ? `この絵は${used}個のスタンプで使われています。外すとそのスタンプは絵なしになります。外しますか？` : 'この絵を外しますか？';
+    const msg = used ? `この絵は${used}個の${WORD()}で使われています。外すとその${WORD()}は絵なしになります。外しますか？` : 'この絵を外しますか？';
     if (!confirm(msg)) return;
     state.images = state.images.filter((i) => i.id !== id);
     cache.delete(id);
@@ -608,7 +616,7 @@
   function setArt(kind, id) {
     state[kind + 'Art'] = id;
     renderGrid(); renderRoles(); save();
-    toast(id ? `この絵を${kind === 'main' ? 'メイン' : 'タブ'}画像にしました` : 'スタンプから作るように戻しました');
+    toast(id ? `この絵を${kind === 'main' ? 'メイン' : 'タブ'}画像にしました` : `${WORD()}から作るように戻しました`);
   }
   function renderRoles() {
     const has = state.stickers.length || artFor('main') || artFor('tab');
@@ -620,7 +628,7 @@
       const idx = kind === 'main' ? state.mainIdx : state.tabIdx;
       const img = art && state.images.find((i) => i.id === art);
       $(kind + 'Info').textContent = art ? `専用の絵：${img ? img.name : ''}`
-        : `${String(idx + 1).padStart(2, '0')}番のスタンプから作る${kind === 'tab' ? '（文字は外す）' : ''}`;
+        : `${String(idx + 1).padStart(2, '0')}番の${WORD()}から作る${kind === 'tab' ? '（文字は外す）' : ''}`;
       $(kind + 'Reset').hidden = !art;
     }
   }
@@ -629,7 +637,7 @@
     const grid = $('grid'); grid.innerHTML = '';
     if (!state.stickers.length) {
       grid.innerHTML = `<div class="empty" style="grid-column:1/-1">${state.images.length
-        ? '「おまかせで埋める」を押すと、' + state.count + '個のスタンプが並びます。'
+        ? '「おまかせで埋める」を押すと、' + state.count + '個の' + WORD() + 'が並びます。'
         : 'まず左の「1 絵を入れる」に画像を入れてください。'}${state.images.length
         ? '<br>自分で1個ずつ入れるときは「空のわくを並べる」を押すか、絵をここへドラッグしてください。' : ''}</div>`;
       return;
@@ -638,11 +646,11 @@
       const b = document.createElement('button');
       b.className = 'cell' + (i === state.sel ? ' sel' : '');
       b.setAttribute('aria-label', `${i + 1}番 ${st.text}`);
-      const cv = document.createElement('canvas'); cv.width = 370; cv.height = 320;
+      const cv = document.createElement('canvas'); cv.width = K().w; cv.height = K().h;
       drawSticker(cv, st); b.appendChild(cv);
       const no = document.createElement('span'); no.className = 'no'; no.textContent = String(i + 1).padStart(2, '0');
       b.appendChild(no);
-      const tags = [i === state.mainIdx && !artFor('main') && 'メイン', i === state.tabIdx && !artFor('tab') && 'タブ'].filter(Boolean);
+      const tags = [K().hasMain && i === state.mainIdx && !artFor('main') && 'メイン', i === state.tabIdx && !artFor('tab') && 'タブ'].filter(Boolean);
       if (tags.length) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = tags.join('・'); b.appendChild(t); }
       b.onclick = () => { state.sel = i; renderGrid(); renderEditor(); save(); };
       // ドラッグで別のスタンプに重ねると入れ替え
@@ -720,13 +728,13 @@
   async function buildFiles() {
     await ensureFont();
     const files = [];
-    const S = C.STICKER_SIZE;
+    const S = K();
     for (let i = 0; i < state.stickers.length; i++) {
       const st = state.stickers[i], cv = stickerCanvas(st, S.w, S.h);
-      files.push({ name: String(i + 1).padStart(2, '0') + '.png', kind: 'sticker', no: i + 1, st, cv });
+      files.push({ name: S.fileName(i), kind: 'sticker', no: i + 1, st, cv });
     }
     const mainSt = roleSticker('main'), tabSt = roleSticker('tab');
-    files.push({ name: 'main.png', kind: 'main', st: mainSt, cv: stickerCanvas(mainSt, C.MAIN.w, C.MAIN.h) });
+    if (S.hasMain) files.push({ name: 'main.png', kind: 'main', st: mainSt, cv: stickerCanvas(mainSt, C.MAIN.w, C.MAIN.h) });
     files.push({ name: 'tab.png', kind: 'tab', st: tabSt, cv: stickerCanvas(tabSt, C.TAB.w, C.TAB.h, { noText: true }) });
     // PNGへの変換は同時に進める
     const datas = await Promise.all(files.map((f) => canvasToBytes(f.cv)));
@@ -741,7 +749,7 @@
       const files = await buildFiles();
       const zip = C.makeZip(files);
       const url = URL.createObjectURL(new Blob([zip], { type: 'application/zip' }));
-      const a = document.createElement('a'); a.href = url; a.download = 'line_stamps.zip';
+      const a = document.createElement('a'); a.href = url; a.download = K().zip;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       toast(`${files.length}枚をZIPにまとめました`);
@@ -803,12 +811,14 @@
         cache.set(im.id, { src: await blobToImageData(blob), proc: null });
         await loadMask(img);
       }
+      await flushSave();
       state = Object.assign({ images: [], stickers: [], count: 16, font: state.font, sel: 0, mainIdx: 0, tabIdx: 0, selImage: null },
         p.state, { images });
       for (const im of images) process(im.id);
-      await dbPut('state', state);
+      await dbPut(dbKey(state.kind), state); dbPut('kind', state.kind).catch(() => {});
+      lastCheck = null; $('issues').innerHTML = ''; $('talkBox').hidden = true; applyKind();
       renderAll(); refreshFontSoon();
-      toast(`開きました（絵${images.length}枚・スタンプ${state.stickers.length}個）`);
+      toast(`開きました（絵${images.length}枚・${WORD()}${state.stickers.length}個）`);
     } catch (e) {
       console.error(e); toast(e.message && /作業ファイル|新しい版/.test(e.message) ? e.message : '開けませんでした');
     }
@@ -870,7 +880,8 @@
   function renderSubmit() {
     state.meta = state.meta || {}; state.checks = state.checks || {};
     const box = $('checks'); box.innerHTML = '';
-    for (const [k, label] of CHECKS) {
+    for (const [k, label0] of CHECKS) {
+      const label = K().hasMain ? label0 : label0.replace('メイン画像・タブ画像が', 'タブ画像が');
       const l = document.createElement('label'); l.className = 'check';
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!state.checks[k];
       cb.onchange = () => { state.checks[k] = cb.checked; save(); };
@@ -920,9 +931,9 @@
         const d = f.cv.getContext('2d').getImageData(0, 0, f.cv.width, f.cv.height);
         return { no: f.no, label: f.name, kind: f.kind, w: f.cv.width, h: f.cv.height, bytes: f.data.length,
           hasImage: !!(f.st && cache.has(f.st.imageId)), key: JSON.stringify(f.st),
-          pix: C.analyzePixels(d.data, d.width, d.height, f.kind === 'sticker' ? C.STICKER_SIZE.margin : 0) };
+          pix: C.analyzePixels(d.data, d.width, d.height, f.kind === 'sticker' ? K().margin : 0) };
       });
-      const issues = C.checkStickerSet(items, state.count);
+      const issues = C.checkStickerSet(items, state.count, state.kind);
       lastCheck = { sig, issues };
       const nErr = issues.filter((i) => i.level === 'error').length, nWarn = issues.length - nErr;
       $('issues').innerHTML = (issues.length ? '' : '<li class="pass">すべて規格に合っています</li>') +
@@ -959,7 +970,7 @@
   function resizeStickers(n) {
     state.count = n;
     if (state.stickers.length > n) {
-      if (!confirm(`${n}個に減らすと、${n + 1}番以降のスタンプが消えます。よろしいですか？`)) { $('count').value = state.stickers.length; state.count = state.stickers.length; return; }
+      if (!confirm(`${n}個に減らすと、${n + 1}番以降の${WORD()}が消えます。よろしいですか？`)) { $('count').value = state.stickers.length; state.count = state.stickers.length; return; }
       state.stickers.length = n;
     } else if (state.stickers.length && state.stickers.length < n) {
       const ids = state.images.map((i) => i.id);
@@ -1108,7 +1119,7 @@
   function bind() {
     bindEraser();
     const sel = $('count');
-    C.SET_COUNTS.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = `${n}個`; sel.appendChild(o); });
+    $('kindSeg').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v && v !== state.kind) switchKind(v); };
     sel.onchange = () => resizeStickers(Number(sel.value));
 
     const drop = $('drop'), input = $('fileInput');
@@ -1140,7 +1151,7 @@
       e.preventDefault(); e.stopPropagation(); const id = dragImage; dragImage = null; putImage(0, id);
     };
     $('blankBtn').onclick = () => {
-      if (state.stickers.length && !confirm('今のスタンプを全部、空のわくに置きかえます。よろしいですか？')) return;
+      if (state.stickers.length && !confirm(`今の${WORD()}を全部、空のわくに置きかえます。よろしいですか？`)) return;
       state.stickers = Array.from({ length: state.count }, () => C.defaultSticker(null));
       state.sel = 0; state.mainIdx = 0; state.tabIdx = 0;
       renderAll(); save(); toast(`空のわくを${state.count}個並べました`);
@@ -1152,7 +1163,7 @@
       toast(img.clean ? 'かけらを消しました' : 'かけらを消すのをやめました');
     };
     $('autoBtn').onclick = () => {
-      if (state.stickers.length && !confirm('今のスタンプを全部置きかえます。よろしいですか？')) return;
+      if (state.stickers.length && !confirm(`今の${WORD()}を全部置きかえます。よろしいですか？`)) return;
       state.stickers = C.autoFill(state.count, state.images.map((i) => i.id), { words: $('withWords').checked });
       state.sel = 0; state.mainIdx = 0; state.tabIdx = 0;
       renderAll(); save(); toast(`${state.count}個を並べました`); refreshFontSoon();
@@ -1194,27 +1205,66 @@
     $('openBtn').onclick = () => $('projectInput').click();
     $('projectInput').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openProject(f); };
     $('resetBtn').onclick = async () => {
-      if (!confirm('入れた絵とスタンプを全部消して、最初からやり直します。よろしいですか？')) return;
-      state = { images: [], stickers: [], count: 16, font: state.font, sel: 0, mainIdx: 0, tabIdx: 0, selImage: null, meta: {}, checks: {}, mainArt: null, tabArt: null };
-      cache.clear(); lastCheck = null; $('issues').innerHTML = ''; $('talkBox').hidden = true; await dbPut('state', state); renderAll();
+      if (!confirm(`入れた絵と${WORD()}を全部消して、最初からやり直します。よろしいですか？`)) return;
+      state = { kind: state.kind, images: [], stickers: [], count: 16, font: state.font, sel: 0, mainIdx: 0, tabIdx: 0, selImage: null, meta: {}, checks: {}, mainArt: null, tabArt: null };
+      cache.clear(); lastCheck = null; $('issues').innerHTML = ''; $('talkBox').hidden = true; await dbPut(dbKey(state.kind), state); renderAll();
     };
   }
 
   // ---------- 起動 ----------
-  async function start() {
-    // 保存データの復元が終わってから操作を受け付ける（読み込み中の操作が上書きされないように）
+  // 保存してある作業（kind ごと）を読み込む
+  async function loadKind(kind) {
+    const fresh = { kind, images: [], stickers: [], count: kind === 'emoji' ? 8 : 16, font: state.font, sel: 0, mainIdx: 0, tabIdx: 0,
+      selImage: null, meta: {}, checks: {}, mainArt: null, tabArt: null };
+    cache.clear(); state = fresh;
     try {
-      const saved = await dbGet('state');
+      const saved = await dbGet(dbKey(kind));
       if (saved && Array.isArray(saved.images)) {
-        state = Object.assign(state, saved);
+        state = Object.assign(fresh, saved, { kind });
         for (const img of state.images) {
           try { cache.set(img.id, { src: await blobToImageData(img.blob), proc: null }); await loadMask(img); process(img.id); }
           catch (e) { console.warn('復元できない絵', img.name, e); }
         }
       }
     } catch (e) { console.warn('保存データを読めませんでした', e); }
-    bind();
+  }
+  async function flushSave() {
+    clearTimeout(saveTimer);
+    try { await dbPut(dbKey(state.kind), state); } catch (e) { console.warn('保存失敗', e); }
+  }
+  // 画面の言葉・大きさ・個数の選択肢を、作るもの（スタンプ／絵文字）に合わせる
+  function applyKind() {
+    const S = K();
+    $('kindSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === state.kind));
+    document.querySelectorAll('.w').forEach((el) => { el.textContent = S.name; });
+    document.documentElement.style.setProperty('--ar', `${S.w} / ${S.h}`);
+    $('preview').width = S.w; $('preview').height = S.h;
+    $('roleWord').textContent = S.hasMain ? 'メイン・タブ画像' : 'タブ画像';
+    $('mainRole').hidden = !S.hasMain; $('asMain').hidden = !S.hasMain; $('artMainBtn').hidden = !S.hasMain;
+    $('specHint').textContent = state.kind === 'emoji'
+      ? '書き出すものと同じ画像を作って、LINE絵文字の規格（180×180・1MB以下・透明な背景・8〜40個・ZIP 20MB以下）に合うか調べます。絵文字は余白なしで、枠いっぱいに描くのがおすすめです。'
+      : '書き出すものと同じ画像を作って、LINEの規格（大きさ・1MB以下・透明な背景・余白10px・個数など）に合うか調べます。';
+    const sel = $('count'); sel.innerHTML = '';
+    const counts = S.counts.includes(state.count) ? S.counts : [...S.counts, state.count].sort((a, b) => a - b);
+    counts.forEach((n) => { const o = document.createElement('option'); o.value = n; o.textContent = `${n}個`; sel.appendChild(o); });
     renderAll();
+  }
+  async function switchKind(kind) {
+    await flushSave();
+    await loadKind(kind);
+    dbPut('kind', kind).catch(() => {});
+    lastCheck = null; $('issues').innerHTML = ''; $('talkBox').hidden = true;
+    applyKind(); refreshFontSoon();
+    toast(kind === 'emoji' ? '絵文字を作るモードにしました（スタンプの作業はそのまま残っています）' : 'スタンプを作るモードにしました（絵文字の作業はそのまま残っています）');
+  }
+
+  async function start() {
+    // 保存データの復元が終わってから操作を受け付ける（読み込み中の操作が上書きされないように）
+    let kind = 'sticker';
+    try { kind = (await dbGet('kind')) === 'emoji' ? 'emoji' : 'sticker'; } catch (e) { /* 初回 */ }
+    await loadKind(kind);
+    bind();
+    applyKind();
     // フォント読み込み後に描き直す
     refreshFontSoon();
   }
