@@ -229,10 +229,10 @@
     <div class="split">
       <span>コマ割り</span>
       <div class="seg" id="split">
-        <button data-v="1" class="on">1枚のまま</button><button data-v="2">2×2</button><button data-v="3">3×3</button>
+        <button data-v="1" class="on">1枚のまま</button><button data-v="h2">横2</button><button data-v="2">2×2</button><button data-v="3">3×3</button>
       </div>
     </div>
-    <p class="hint">白い背景は自動で透明になります。2×2・3×3を選ぶと、1枚の画像をコマごとの絵に分けて入れます。</p>
+    <p class="hint">白い背景は自動で透明になります。横2・2×2・3×3を選ぶと、1枚の画像をコマごとの絵に分けて入れます（横2は、横に2つ並んだ画像）。</p>
     <div class="images" id="images"></div>
     <div id="putBox" hidden>
       <button id="putBtn" style="width:100%;margin-top:10px"></button>
@@ -422,19 +422,22 @@
   function newId() { return Math.random().toString(36).slice(2, 10); }
 
   // 画像を読み込み、grid×grid のコマに分けて ImageData の配列で返す（各コマは長辺 MAX_SIDE 以下）
+  // grid: 1・2・3（縦横同じ数）か [列, 行]（横2は [2, 1]）
   async function blobToImageDatas(blob, grid) {
+    const [cols, rows] = Array.isArray(grid) ? grid : [grid, grid];
+    const multi = cols * rows > 1;
     const bmp = await createImageBitmap(blob);
     // シート全体を（大きすぎれば縮めて）キャンバスに置き、白いすき間を探して切る
-    const k = Math.min(1, (grid > 1 ? 2400 : MAX_SIDE) / Math.max(bmp.width, bmp.height));
+    const k = Math.min(1, (multi ? 2400 : MAX_SIDE) / Math.max(bmp.width, bmp.height));
     const sh = document.createElement('canvas');
     sh.width = Math.round(bmp.width * k); sh.height = Math.round(bmp.height * k);
     const sctx = sh.getContext('2d', { willReadFrequently: true });
     sctx.drawImage(bmp, 0, 0, sh.width, sh.height);
     bmp.close && bmp.close();
-    if (grid > 1) {
+    if (multi) {
       // まずキャラを1体ずつ見分けて切り出す（隣のキャラは白で消す）。見分けられなければ白いすき間で切る
       const all = sctx.getImageData(0, 0, sh.width, sh.height);
-      const seg = C.segmentSheet(all.data, sh.width, sh.height, grid, grid);
+      const seg = C.segmentSheet(all.data, sh.width, sh.height, cols, rows);
       if (seg) {
         return seg.rects.map((r, i) => {
           const cell = new ImageData(C.cropCell(all.data, sh.width, sh.height, seg, i), r.w, r.h);
@@ -448,8 +451,8 @@
         });
       }
     }
-    const rects = grid > 1
-      ? C.smartSplit(sctx.getImageData(0, 0, sh.width, sh.height).data, sh.width, sh.height, grid, grid)
+    const rects = multi
+      ? C.smartSplit(sctx.getImageData(0, 0, sh.width, sh.height).data, sh.width, sh.height, cols, rows)
       : [{ x: 0, y: 0, w: sh.width, h: sh.height }];
     return rects.map((r) => {
       const s = Math.min(1, MAX_SIDE / Math.max(r.w, r.h));
@@ -1128,7 +1131,7 @@
     input.onchange = () => { addFiles(input.files); input.value = ''; };
     $('split').onclick = (e) => {
       const v = e.target.dataset && e.target.dataset.v; if (!v) return;
-      splitN = Number(v);
+      splitN = v === 'h2' ? [2, 1] : Number(v);
       $('split').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target));
     };
     ['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => { if (dragFrom >= 0 || dragImage) return; e.preventDefault(); drop.classList.add('over'); }));
