@@ -590,77 +590,86 @@
       res.textBox = { x: cx - rw / 2, y: cy - rh / 2, w: rw, h: rh };
     }
 
-    // 絵（文字があっても小さくしない）。ix, iy だけずらせる（真ん中は枠の外へ出さない）
-    if (img) {
-      const r = fitRect(img.width, img.height, iw, ih);
-      const s = sticker.scale || 1;
-      const dw = r.w * s, dh = r.h * s;
-      const icx0 = m + iw / 2, icy0 = m + ih / 2;
-      const icx = clamp(icx0 + (sticker.ix || 0) * k, m, w - m), icy = clamp(icy0 + (sticker.iy || 0) * k, m, h - m);
-      res.ix = (icx - icx0) / k; res.iy = (icy - icy0) / k;
-      res.imgBox = { x: icx - dw / 2, y: icy - dh / 2, w: dw, h: dh };
-      ctx.save();
-      ctx.beginPath(); ctx.rect(m, m, iw, ih); ctx.clip();
-      ctx.translate(icx, icy);
-      if (sticker.flip) ctx.scale(-1, 1);
-      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
-      ctx.restore();
-    }
-
-    // 飾り（文字と反対側の上の角）
-    if (sticker.deco && sticker.deco !== 'none') {
-      const r = 26 * k;
-      const dy = sticker.textPos === 'top' && lines.length ? m + rh + r : m + r * 1.1;
-      // 文字が右に縦書きのときは、飾りを左上に置く
-      const dx = sticker.textPos === 'right' && lines.length ? m + r * 1.2 : w - m - r * 1.2;
-      drawDeco(ctx, sticker.deco, dx, dy, r, font);
-    }
-
-    // 文字：1文字（または1行）ずつの置き場所を決めてから、フチ→中の色の順に描く
-    if (lines.length) {
-      ctx.save();
-      ctx.translate(cx, cy); if (rot) ctx.rotate(rot);
-      ctx.font = `800 ${fs}px ${font}`;
-      ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      const pad = padOf(), glyphs = [];
-      if (vertical) {
-        const step = fs * (1.05 + ls);
-        cols.forEach((chars, ci) => {
-          const x = bw / 2 - pad - fs * 1.15 / 2 - fs * 1.15 * lg * ci;
-          chars.forEach((ch, j) => {
-            const g = verticalGlyph(ch);
-            glyphs.push({ ch, x: x + g.dx * fs, y: (j - (chars.length - 1) / 2) * step + g.dy * fs, rotate: g.rotate, align: 'center' });
-          });
-        });
-      } else {
-        const top = -bh / 2 + pad;
-        lines.forEach((line, i) => {
-          const y = top + fs * 1.15 / 2 + fs * 1.15 * lg * i;
-          if (!ls) { glyphs.push({ ch: line, x: 0, y, align: 'center' }); return; }
-          // 字の間隔があるときは1文字ずつ並べる
-          let x = -lineW(line) / 2;
-          for (const ch of line) { glyphs.push({ ch, x, y, align: 'left' }); x += ctx.measureText(ch).width + ls * fs; }
-        });
-      }
-      const pass = (fn) => glyphs.forEach((g) => {
-        ctx.save(); ctx.translate(g.x, g.y); if (g.rotate) ctx.rotate(Math.PI / 2);
-        ctx.textAlign = g.align; fn(g.ch); ctx.restore();
-      });
-      const outer = sticker.outerColor || '#333333';
-      if (outline === 'shadow') {
-        ctx.save(); ctx.translate(fs * 0.07, fs * 0.07);
-        ctx.lineWidth = fs * 0.28; ctx.strokeStyle = outer; ctx.fillStyle = outer;
-        pass((ch) => ctx.strokeText(ch, 0, 0)); pass((ch) => ctx.fillText(ch, 0, 0));
+    const drawImg = () => {
+      // 絵（文字があっても小さくしない）。ix, iy だけずらせる（真ん中は枠の外へ出さない）
+      if (img) {
+        const r = fitRect(img.width, img.height, iw, ih);
+        const s = sticker.scale || 1;
+        const dw = r.w * s, dh = r.h * s;
+        const icx0 = m + iw / 2, icy0 = m + ih / 2;
+        const icx = clamp(icx0 + (sticker.ix || 0) * k, m, w - m), icy = clamp(icy0 + (sticker.iy || 0) * k, m, h - m);
+        res.ix = (icx - icx0) / k; res.iy = (icy - icy0) / k;
+        res.imgBox = { x: icx - dw / 2, y: icy - dh / 2, w: dw, h: dh };
+        ctx.save();
+        ctx.beginPath(); ctx.rect(m, m, iw, ih); ctx.clip();
+        ctx.translate(icx, icy);
+        if (sticker.flip) ctx.scale(-1, 1);
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
         ctx.restore();
       }
-      if (outline === 'double') { ctx.lineWidth = fs * 0.54; ctx.strokeStyle = outer; pass((ch) => ctx.strokeText(ch, 0, 0)); }
-      // フチを全部描いてから中の色を描く（隣の文字のフチが重ならないように）
-      ctx.lineWidth = fs * 0.28; ctx.strokeStyle = sticker.strokeColor || '#ffffff';
-      pass((ch) => ctx.strokeText(ch, 0, 0));
-      ctx.fillStyle = sticker.textColor || '#333333';
-      pass((ch) => ctx.fillText(ch, 0, 0));
-      ctx.restore();
-    }
+
+    };
+    const drawDecoLayer = () => {
+      // 飾り（文字と反対側の上の角）
+      if (sticker.deco && sticker.deco !== 'none') {
+        const r = 26 * k;
+        const dy = sticker.textPos === 'top' && lines.length ? m + rh + r : m + r * 1.1;
+        // 文字が右に縦書きのときは、飾りを左上に置く
+        const dx = sticker.textPos === 'right' && lines.length ? m + r * 1.2 : w - m - r * 1.2;
+        drawDeco(ctx, sticker.deco, dx, dy, r, font);
+      }
+
+    };
+    const drawText = () => {
+      // 文字：1文字（または1行）ずつの置き場所を決めてから、フチ→中の色の順に描く
+      if (lines.length) {
+        ctx.save();
+        ctx.translate(cx, cy); if (rot) ctx.rotate(rot);
+        ctx.font = `800 ${fs}px ${font}`;
+        ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        const pad = padOf(), glyphs = [];
+        if (vertical) {
+          const step = fs * (1.05 + ls);
+          cols.forEach((chars, ci) => {
+            const x = bw / 2 - pad - fs * 1.15 / 2 - fs * 1.15 * lg * ci;
+            chars.forEach((ch, j) => {
+              const g = verticalGlyph(ch);
+              glyphs.push({ ch, x: x + g.dx * fs, y: (j - (chars.length - 1) / 2) * step + g.dy * fs, rotate: g.rotate, align: 'center' });
+            });
+          });
+        } else {
+          const top = -bh / 2 + pad;
+          lines.forEach((line, i) => {
+            const y = top + fs * 1.15 / 2 + fs * 1.15 * lg * i;
+            if (!ls) { glyphs.push({ ch: line, x: 0, y, align: 'center' }); return; }
+            // 字の間隔があるときは1文字ずつ並べる
+            let x = -lineW(line) / 2;
+            for (const ch of line) { glyphs.push({ ch, x, y, align: 'left' }); x += ctx.measureText(ch).width + ls * fs; }
+          });
+        }
+        const pass = (fn) => glyphs.forEach((g) => {
+          ctx.save(); ctx.translate(g.x, g.y); if (g.rotate) ctx.rotate(Math.PI / 2);
+          ctx.textAlign = g.align; fn(g.ch); ctx.restore();
+        });
+        const outer = sticker.outerColor || '#333333';
+        if (outline === 'shadow') {
+          ctx.save(); ctx.translate(fs * 0.07, fs * 0.07);
+          ctx.lineWidth = fs * 0.28; ctx.strokeStyle = outer; ctx.fillStyle = outer;
+          pass((ch) => ctx.strokeText(ch, 0, 0)); pass((ch) => ctx.fillText(ch, 0, 0));
+          ctx.restore();
+        }
+        if (outline === 'double') { ctx.lineWidth = fs * 0.54; ctx.strokeStyle = outer; pass((ch) => ctx.strokeText(ch, 0, 0)); }
+        // フチを全部描いてから中の色を描く（隣の文字のフチが重ならないように）
+        ctx.lineWidth = fs * 0.28; ctx.strokeStyle = sticker.strokeColor || '#ffffff';
+        pass((ch) => ctx.strokeText(ch, 0, 0));
+        ctx.fillStyle = sticker.textColor || '#333333';
+        pass((ch) => ctx.fillText(ch, 0, 0));
+        ctx.restore();
+      }
+    };
+    // 重なり順：ふつうは 絵→飾り→文字。「文字を絵の後ろに」のときは 文字→絵→飾り
+    if (sticker.textBehind) { drawText(); drawImg(); drawDecoLayer(); }
+    else { drawImg(); drawDecoLayer(); drawText(); }
     return res;
   }
 

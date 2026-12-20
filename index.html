@@ -343,6 +343,9 @@
           <div class="seg" id="fOutline"><button data-v="single">ふつう</button><button data-v="double">2重フチ</button><button data-v="shadow">影つき</button></div>
           <div id="fOuterBox" style="margin-top:8px"><label for="fOuter" style="font-size:14px;font-weight:800">外側・影の色</label><input type="color" id="fOuter"></div>
         </div>
+        <div class="field"><label>重なり順</label>
+          <div class="seg" id="fLayer"><button data-v="front">文字を絵の前に</button><button data-v="behind">文字を絵の後ろに</button></div>
+        </div>
         <div class="field"><label>文字の位置</label>
           <div class="seg" id="fPos"><button data-v="top">上</button><button data-v="bottom">下</button><button data-v="right">右（縦）</button><button data-v="left">左（縦）</button></div>
         </div>
@@ -420,7 +423,7 @@
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="core.js?v=20261220b"></script>
+<script src="core.js?v=20261220c"></script>
 <script>
 (() => {
   'use strict';
@@ -751,6 +754,7 @@
     $('fSize').value = st.fontSize;
     $('fRot').value = st.rotate || 0; $('fOuter').value = st.outerColor || '#333333';
     $('fOutline').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === (st.outline || 'single')));
+    $('fLayer').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === (st.textBehind ? 'behind' : 'front')));
     $('fOuterBox').hidden = !st.outline || st.outline === 'single';
     $('fLs').value = Math.round((st.letterSpacing || 0) * 100); $('fLg').value = Math.round((st.lineGap || 1) * 100); $('fScale').value = Math.round(st.scale * 100); $('fFlip').checked = st.flip;
     $('fPos').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.textPos));
@@ -1334,6 +1338,7 @@
     $('fRot').oninput = (e) => update({ rotate: Number(e.target.value) });
     $('fOuter').oninput = (e) => setColor({ outerColor: e.target.value });
     $('fOutline').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { setColor({ outline: v }); renderEditor(); } };
+    $('fLayer').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ textBehind: v === 'behind' }); renderEditor(); } };
     $('fImgReset').onclick = () => update({ ix: 0, iy: 0 });
     $('undoBtn').onclick = undo;
     document.addEventListener('keydown', (e) => {
