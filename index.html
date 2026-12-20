@@ -170,8 +170,12 @@
   .er-wrap { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
   .er-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .er-head b { font-size: 17px; }
-  .er-stage { background: #5b9bd5; border: 1px solid var(--line); border-radius: 12px; display: grid; place-items: center; overflow: hidden; }
-  #erCanvas { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; touch-action: none; cursor: none; }
+  .er-stage { background: #5b9bd5; border: 1px solid var(--line); border-radius: 12px; overflow: auto; overscroll-behavior: contain; }
+  #erCanvas { display: block; margin: 0 auto; touch-action: none; cursor: none; }
+  #erCanvas.move { cursor: grab; }
+  .er-zoom { display: flex; gap: 6px; align-items: center; }
+  .er-zoom button { min-width: 40px; }
+  #erZoomVal { min-width: 48px; text-align: center; font-size: 14px; font-weight: 800; }
   .er-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .er-tools .seg { min-width: 160px; }
   .er-tools label { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 14px; font-weight: 800; flex: 1 1 200px; }
@@ -393,10 +397,11 @@
 <dialog id="eraser">
   <div class="er-wrap">
     <div class="er-head"><b>描き足し・消しゴム <span id="erName" style="font-weight:500;color:var(--sub)"></span></b>
-      <span class="hint" style="margin:0">ペンで描き足し、いらない所は「消す」でなぞります。うすく見えているのは消した所です。</span></div>
-    <div class="er-stage"><canvas id="erCanvas"></canvas></div>
+      <span class="hint" style="margin:0">ペンで描き足し、いらない所は「消す」でなぞります。うすく見えているのは消した所です。「＋」で拡大し、「移動」で見る場所を動かせます（タブレットは2本指で拡大・移動、パソコンはマウスのホイールで拡大）。</span></div>
+    <div class="er-stage" id="erStage"><canvas id="erCanvas"></canvas></div>
     <div class="er-tools">
-      <div class="seg" id="erMode"><button data-v="pen" class="on">ペン</button><button data-v="erase">消す</button><button data-v="restore">戻す</button></div>
+      <div class="seg" id="erMode"><button data-v="pen" class="on">ペン</button><button data-v="erase">消す</button><button data-v="restore">戻す</button><button data-v="move">移動</button></div>
+      <div class="er-zoom" aria-label="拡大"><button id="erZoomOut" title="縮小">－</button><span id="erZoomVal">100%</span><button id="erZoomIn" title="拡大">＋</button><button id="erZoomFit">全体</button></div>
       <label>太さ <input type="range" id="erSize" min="6" max="120" value="40"></label>
       <button id="erUndo">1つ前に戻す</button>
       <button id="erClear">全部元に戻す</button>
@@ -1085,7 +1090,7 @@
   }
 
   // ---------- 消しゴム ----------
-  const er = { img: null, mask: null, paint: null, tmp: null, undo: [], mode: 'pen', color: '#222222', picking: false, down: false, last: null, pos: null };
+  const er = { z: 1, fit: 1, pan: null, pinch: null, img: null, mask: null, paint: null, tmp: null, undo: [], mode: 'pen', color: '#222222', picking: false, down: false, last: null, pos: null };
   const PEN_COLORS = [['黒', '#222222'], ['白', '#ffffff'], ['赤', '#e5484d'], ['ピンク', '#ff8fb1'], ['オレンジ', '#ff9f43'],
     ['黄', '#ffd23f'], ['緑', '#3fae5a'], ['青', '#3b82f6'], ['茶', '#8b5a3c']];
   const newLayer = (W, H, from) => {
@@ -1100,7 +1105,28 @@
   function erSetMode(v) {
     er.mode = v; er.picking = false; $('erPick').classList.remove('on');
     $('erMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    $('erCanvas').classList.toggle('move', v === 'move');
   }
+  // 拡大：表示の大きさ＝ぴったり表示の大きさ（er.fit）× 拡大率（er.z）。見る場所は枠のスクロールで動かす
+  function erFit() {
+    const st = $('erStage'), W = er.tmp.width, H = er.tmp.height;
+    er.fit = Math.min((st.clientWidth || 600) / W, window.innerHeight * 0.62 / H);
+    st.style.height = Math.ceil(H * er.fit) + 'px';
+  }
+  function erZoom(z, cx, cy) {
+    const st = $('erStage'), cv = $('erCanvas');
+    z = Math.max(1, Math.min(8, z));
+    const sr = st.getBoundingClientRect(), r = cv.getBoundingClientRect();
+    if (cx == null) { cx = sr.left + sr.width / 2; cy = sr.top + sr.height / 2; }
+    const fx = r.width ? (cx - r.left) / r.width : 0.5, fy = r.height ? (cy - r.top) / r.height : 0.5;
+    er.z = z;
+    cv.style.width = er.tmp.width * er.fit * z + 'px'; cv.style.height = er.tmp.height * er.fit * z + 'px';
+    const r2 = cv.getBoundingClientRect();   // 指やマウスの下の場所が動かないようにスクロールを合わせる
+    st.scrollLeft += r2.left + fx * r2.width - cx; st.scrollTop += r2.top + fy * r2.height - cy;
+    $('erZoomVal').textContent = Math.round(z * 100) + '%';
+    erDraw();
+  }
+
   function erOpen() {
     const img = state.images.find((i) => i.id === state.selImage), c = img && cache.get(img.id);
     if (!c || !c.base) return;
@@ -1111,7 +1137,7 @@
     erSetMode(er.mode); erSetColor(er.color);
     $('erName').textContent = img.name;
     $('eraser').showModal();
-    erDraw();
+    erFit(); er.z = 1; erZoom(1);
   }
   function erDraw() {
     const c = cache.get(er.img.id), cv = $('erCanvas'), g = cv.getContext('2d');
@@ -1122,7 +1148,7 @@
     g.clearRect(0, 0, cv.width, cv.height);
     g.globalAlpha = 0.3; g.drawImage(c.base, 0, 0); g.globalAlpha = 1;   // 消した所はうすく見せる
     g.drawImage(er.tmp, 0, 0);
-    if (er.pos) {
+    if (er.pos && er.mode !== 'move') {
       g.beginPath(); g.arc(er.pos.x, er.pos.y, erRadius(), 0, Math.PI * 2);
       g.lineWidth = Math.max(1.5, cv.width / cv.getBoundingClientRect().width * 1.5);
       g.strokeStyle = er.picking ? '#fff' : er.mode === 'pen' ? er.color : er.mode === 'erase' ? '#e5484d' : '#1fa463'; g.stroke();
@@ -1177,19 +1203,46 @@
   }
   function bindEraser() {
     const cv = $('erCanvas');
+    const st = $('erStage'), pts = new Map();   // 画面にふれている指
+    const two = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
     cv.onpointerdown = (ev) => {
       ev.preventDefault();
+      try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* つかめなくても描ける */ }
+      pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (pts.size === 2) {
+        // 2本指：描きかけの線を取り消して、拡大・移動にする
+        if (er.down && er.undo.length) { const u = er.undo.pop(); er.mask.getContext('2d').putImageData(u.m, 0, 0); er.paint.getContext('2d').putImageData(u.p, 0, 0); }
+        er.down = false; er.pan = null; const t = two(); er.pinch = { d: t.d, x: t.x, y: t.y, z: er.z }; er.pos = null; erDraw();
+        return;
+      }
+      if (pts.size > 2) return;
       if (er.picking) { erPick(erPoint(ev)); erDraw(); return; }
-      cv.setPointerCapture(ev.pointerId);
+      if (er.mode === 'move') { er.pan = { x: ev.clientX, y: ev.clientY, sl: st.scrollLeft, stp: st.scrollTop }; return; }
       erPushUndo(); er.down = true; er.last = erPoint(ev); er.pos = er.last;
       erStroke(er.last, er.last); erDraw();
     };
     cv.onpointermove = (ev) => {
+      if (pts.has(ev.pointerId)) pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (er.pinch && pts.size >= 2) {
+        const t = two();
+        st.scrollLeft -= t.x - er.pinch.x; st.scrollTop -= t.y - er.pinch.y; er.pinch.x = t.x; er.pinch.y = t.y;
+        erZoom(er.pinch.z * t.d / er.pinch.d, t.x, t.y);
+        return;
+      }
+      if (er.pan) { st.scrollLeft = er.pan.sl - (ev.clientX - er.pan.x); st.scrollTop = er.pan.stp - (ev.clientY - er.pan.y); return; }
       const p = erPoint(ev); er.pos = p;
       if (er.down) { erStroke(er.last, p); er.last = p; }
       erDraw();
     };
-    cv.onpointerup = cv.onpointercancel = () => { er.down = false; };
+    cv.onpointerup = cv.onpointercancel = (ev) => {
+      pts.delete(ev.pointerId);
+      if (pts.size < 2) er.pinch = null;
+      if (!pts.size) { er.down = false; er.pan = null; }
+    };
+    st.addEventListener('wheel', (ev) => { ev.preventDefault(); erZoom(er.z * (ev.deltaY < 0 ? 1.25 : 0.8), ev.clientX, ev.clientY); }, { passive: false });
+    $('erZoomIn').onclick = () => erZoom(er.z * 1.5);
+    $('erZoomOut').onclick = () => erZoom(er.z / 1.5);
+    $('erZoomFit').onclick = () => erZoom(1);
     cv.onpointerleave = () => { er.pos = null; if (!er.down) erDraw(); };
     $('erMode').onclick = (ev) => {
       const v = ev.target.dataset && ev.target.dataset.v; if (v) erSetMode(v);
