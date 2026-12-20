@@ -162,6 +162,20 @@
       textPos: 'bottom', flip: false, scale: 1, deco: 'none' };
   }
 
+  // 文字のスタイル（見た目と位置）。コピー・貼り付けで写す項目と、未設定のときの値
+  const STYLE_DEFAULTS = { textColor: '#ff7a59', strokeColor: '#ffffff', outline: 'single', outerColor: '#333333', fontSize: 56,
+    letterSpacing: 0, lineGap: 1, rotate: 0, textBehind: false, textPos: 'bottom', tx: 0, ty: 0 };
+  function copyStyle(st) {
+    const out = {};
+    for (const k of Object.keys(STYLE_DEFAULTS)) out[k] = st[k] === undefined ? STYLE_DEFAULTS[k] : st[k];
+    return out;
+  }
+  function applyStyle(st, style) {
+    Object.assign(st, copyStyle(style));
+    st.colorSet = true; st.spacingSet = true;   // 貼り付けた設定を、引き継ぎで上書きしない
+    return st;
+  }
+
   // opts.words が true のときだけ定番の言葉と飾りを入れる（初期は絵だけ）
   function autoFill(count, imageIds, opts) {
     if (!imageIds.length) return [];
@@ -673,7 +687,7 @@
     return res;
   }
 
-  const api = { STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
+  const api = { STYLE_DEFAULTS, copyStyle, applyStyle, STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
     crc32, makeZip, PHRASES, PHRASE_STYLES, defaultSticker, autoFill, swapStickers, renderSticker,
     LIMITS, lineTextLength, checkMeta, analyzePixels, checkStickerSet, findCuts, smartSplit, removeEdgeFragments, segmentSheet, cropCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

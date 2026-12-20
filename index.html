@@ -331,6 +331,13 @@
       <div id="fields">
         <div class="field"><label for="fImage">絵</label><select id="fImage"></select></div>
         <div class="field"><label for="fText">文字（改行で2行に）</label><textarea id="fText" rows="2"></textarea></div>
+        <div class="field"><label>文字のスタイル（色・フチ・大きさ・間隔・傾き・重なり順・場所）</label>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button id="styleCopy" type="button">コピー</button>
+            <button id="stylePaste" type="button" disabled>このスタンプに貼り付け</button>
+            <button id="stylePasteAll" type="button" disabled>全部に貼り付け</button>
+          </div>
+        </div>
         <div class="field row">
           <div><label for="fColor" style="font-size:14px;font-weight:800">文字の色</label><input type="color" id="fColor"></div>
           <div><label for="fStroke" style="font-size:14px;font-weight:800">フチの色</label><input type="color" id="fStroke"></div>
@@ -423,7 +430,7 @@
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="core.js?v=20261220c"></script>
+<script src="core.js?v=20261220d"></script>
 <script>
 (() => {
   'use strict';
@@ -754,6 +761,7 @@
     $('fSize').value = st.fontSize;
     $('fRot').value = st.rotate || 0; $('fOuter').value = st.outerColor || '#333333';
     $('fOutline').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === (st.outline || 'single')));
+    $('stylePaste').disabled = $('stylePasteAll').disabled = !state.styleClip;
     $('fLayer').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === (st.textBehind ? 'behind' : 'front')));
     $('fOuterBox').hidden = !st.outline || st.outline === 'single';
     $('fLs').value = Math.round((st.letterSpacing || 0) * 100); $('fLg').value = Math.round((st.lineGap || 1) * 100); $('fScale').value = Math.round(st.scale * 100); $('fFlip').checked = st.flip;
@@ -813,9 +821,22 @@
     const u = undoStack.pop();
     $('undoBtn').disabled = !undoStack.length;
     if (!u) return;
-    state.stickers[u.sel] = u.st; state.sel = u.sel; lastUndoKey = '';
+    if (u.all) state.stickers.splice(0, state.stickers.length, ...u.all); // 「全部に貼り付け」を戻す
+    else state.stickers[u.sel] = u.st;
+    state.sel = u.sel; lastUndoKey = '';
     renderGrid(); renderEditor(); renderRoles(); save(); refreshFontSoon();
     toast('1つ前に戻しました');
+  }
+
+  // 文字のスタイルのコピー・貼り付け
+  function pasteStyleAll() {
+    if (!state.styleClip || !state.stickers.length) return;
+    undoStack.push({ arr: state.stickers, sel: state.sel, all: JSON.parse(JSON.stringify(state.stickers)) });
+    if (undoStack.length > 50) undoStack.shift();
+    $('undoBtn').disabled = false; lastUndoKey = '';
+    for (const st of state.stickers) C.applyStyle(st, state.styleClip);
+    renderGrid(); renderEditor(); renderRoles(); save();
+    toast(`${state.stickers.length}個すべてに貼り付けました（「元に戻す」で戻せます）`);
   }
 
   function update(patch) {
@@ -1338,6 +1359,16 @@
     $('fRot').oninput = (e) => update({ rotate: Number(e.target.value) });
     $('fOuter').oninput = (e) => setColor({ outerColor: e.target.value });
     $('fOutline').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { setColor({ outline: v }); renderEditor(); } };
+    $('styleCopy').onclick = () => {
+      const st = state.stickers[state.sel]; if (!st) return;
+      state.styleClip = C.copyStyle(st); save(); renderEditor();
+      toast(`${String(state.sel + 1).padStart(2, '0')}番の文字のスタイルをコピーしました`);
+    };
+    $('stylePaste').onclick = () => {
+      if (!state.styleClip) return;
+      update(C.applyStyle({}, state.styleClip)); renderEditor(); refreshFontSoon(); toast('このスタンプに貼り付けました');
+    };
+    $('stylePasteAll').onclick = pasteStyleAll;
     $('fLayer').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ textBehind: v === 'behind' }); renderEditor(); } };
     $('fImgReset').onclick = () => update({ ix: 0, iy: 0 });
     $('undoBtn').onclick = undo;
