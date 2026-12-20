@@ -655,7 +655,7 @@
       b.appendChild(no);
       const tags = [K().hasMain && i === state.mainIdx && !artFor('main') && 'メイン', i === state.tabIdx && !artFor('tab') && 'タブ'].filter(Boolean);
       if (tags.length) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = tags.join('・'); b.appendChild(t); }
-      b.onclick = () => { state.sel = i; renderGrid(); renderEditor(); save(); };
+      b.onclick = () => { state.sel = i; inheritColor(i); renderGrid(); renderEditor(); save(); };
       // ドラッグで別のスタンプに重ねると入れ替え
       b.draggable = true;
       b.ondragstart = (e) => { dragFrom = i; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); };
@@ -713,6 +713,20 @@
     $('checkBtn').disabled = !state.stickers.length;
     renderRoles();
     renderSubmit();
+  }
+
+  // 文字の色・ふちの色は、まだ色を変えていないスタンプを開いたときに引き継ぐ
+  function inheritColor(i) {
+    const st = state.stickers[i], c = state.lastColor;
+    if (!st || !c || st.colorSet) return;
+    st.textColor = c.textColor; st.strokeColor = c.strokeColor; st.colorSet = true;
+    refreshCell(i); renderRoles();
+  }
+  function setColor(patch) {
+    const st = state.stickers[state.sel]; if (!st) return;
+    update(Object.assign(patch, { colorSet: true }));
+    state.lastColor = { textColor: st.textColor, strokeColor: st.strokeColor };
+    save();
   }
 
   function update(patch) {
@@ -950,7 +964,7 @@
         const im = document.createElement('img'); im.src = f.cv.toDataURL('image/png'); im.alt = f.name;
         const n = document.createElement('span'); n.textContent = String(f.no).padStart(2, '0');
         b.append(im, n);
-        b.onclick = () => { state.sel = f.no - 1; renderGrid(); renderEditor(); save(); $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+        b.onclick = () => { state.sel = f.no - 1; inheritColor(state.sel); renderGrid(); renderEditor(); save(); $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
         talk.appendChild(b);
       }
       $('talkBox').hidden = false;
@@ -1179,8 +1193,8 @@
 
     $('fImage').onchange = (e) => update({ imageId: e.target.value || null });
     $('fText').oninput = (e) => { update({ text: e.target.value }); refreshFontSoon(); };
-    $('fColor').oninput = (e) => update({ textColor: e.target.value });
-    $('fStroke').oninput = (e) => update({ strokeColor: e.target.value });
+    $('fColor').oninput = (e) => setColor({ textColor: e.target.value });
+    $('fStroke').oninput = (e) => setColor({ strokeColor: e.target.value });
     $('fSize').oninput = (e) => update({ fontSize: Number(e.target.value) });
     $('fScale').oninput = (e) => update({ scale: Number(e.target.value) / 100 });
     $('fFlip').onchange = (e) => update({ flip: e.target.checked });
