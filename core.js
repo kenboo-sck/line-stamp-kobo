@@ -539,39 +539,69 @@
     ctx.clearRect(0, 0, w, h);
     const font = fontFamily || 'sans-serif';
 
-    // 文字の大きさを決める（はみ出すなら縮める）
+    // 文字の大きさを決める（枠に収まらないなら縮める）。文字は絵の上に重ねる
     const text = opts.noText ? '' : (sticker.text || '').trim();
     const lines = text ? text.split('\n') : [];
     const vertical = sticker.textPos === 'right' || sticker.textPos === 'left';
-    let fs = (sticker.fontSize || 56) * k, textH = 0, textW = 0;
-    if (lines.length && vertical) {
-      // 縦書き：1列＝1行。列の長さが高さに、列の数が幅の45%に収まるまで縮める
-      const cols = lines.map((l) => [...l]);
-      const maxLen = Math.max(...cols.map((c) => c.length));
-      while ((maxLen * fs * 1.05 > ih || cols.length * fs * 1.15 > iw * 0.45) && fs > 8) fs -= 1;
-      textW = cols.length * fs * 1.15;
-    } else if (lines.length) {
-      const fit = () => {
+    let fs = (sticker.fontSize || 56) * k;
+    const ls = sticker.letterSpacing || 0;          // 字の間隔（文字の大きさに対する割合）
+    const lg = sticker.lineGap || 1;                // 行の間隔（1＝標準）
+    const outline = sticker.outline || 'single';    // フチの形：single / double（2重）/ shadow（影）
+    const rot = (sticker.rotate || 0) * Math.PI / 180; // 文字の傾き
+    const cs = Math.abs(Math.cos(rot)), sn = Math.abs(Math.sin(rot));
+    const lineW = (l) => ctx.measureText(l).width + ls * fs * Math.max(0, [...l].length - 1);
+    const padOf = () => fs * (outline === 'double' ? 0.27 : outline === 'shadow' ? 0.22 : 0.14);
+    const cols = lines.map((l) => [...l]);
+    const maxLen = cols.length ? Math.max(...cols.map((c) => c.length)) : 0;
+    // 文字のかたまりの幅と高さ（フチの太さも含む）と、傾けたときの囲み
+    const blockSize = () => {
+      const pad = padOf();
+      let bw, bh;
+      if (vertical) {
+        bw = (cols.length - 1) * fs * 1.15 * lg + fs * 1.15 + pad * 2;
+        bh = (maxLen - 1) * fs * (1.05 + ls) + fs * 1.05 + pad * 2;
+      } else {
         ctx.font = `800 ${fs}px ${font}`;
-        const widest = Math.max(...lines.map((l) => ctx.measureText(l).width)) + fs * 0.35;
-        return widest <= iw && lines.length * fs * 1.15 <= ih * 0.5;
-      };
-      while (!fit() && fs > 8) fs -= 1;
-      textH = lines.length * fs * 1.15;
+        bw = Math.max(...lines.map(lineW)) + pad * 2;
+        bh = (lines.length - 1) * fs * 1.15 * lg + fs * 1.15 + pad * 2;
+      }
+      return { bw, bh, rw: bw * cs + bh * sn, rh: bw * sn + bh * cs };
+    };
+    let bw = 0, bh = 0, rw = 0, rh = 0;
+    if (lines.length) {
+      let b = blockSize();
+      while ((b.rw > iw || b.rh > ih) && fs > 8) { fs -= 1; b = blockSize(); }
+      ({ bw, bh, rw, rh } = b);
+    }
+    const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+
+    // 文字の真ん中の位置：「上・下・右・左」が最初の場所。そこから tx, ty だけずらし、枠の中で止める
+    const res = {};
+    let cx = w / 2, cy = h / 2;
+    if (lines.length) {
+      if (sticker.textPos === 'top') cy = m + rh / 2;
+      else if (sticker.textPos === 'right') cx = w - m - rw / 2;
+      else if (sticker.textPos === 'left') cx = m + rw / 2;
+      else cy = h - m - rh / 2;
+      const cx0 = cx, cy0 = cy;
+      cx = clamp(cx0 + (sticker.tx || 0) * k, m + rw / 2, w - m - rw / 2);
+      cy = clamp(cy0 + (sticker.ty || 0) * k, m + rh / 2, h - m - rh / 2);
+      res.tx = (cx - cx0) / k; res.ty = (cy - cy0) / k;
+      res.textBox = { x: cx - rw / 2, y: cy - rh / 2, w: rw, h: rh };
     }
 
-    // 絵
+    // 絵（文字があっても小さくしない）。ix, iy だけずらせる（真ん中は枠の外へ出さない）
     if (img) {
-      const areaW = iw - textW * 0.85, areaH = ih - textH * 0.85;
-      const areaX = sticker.textPos === 'left' ? m + textW * 0.85 : m;
-      const areaY = sticker.textPos === 'top' ? m + textH * 0.85 : m;
-      const r = fitRect(img.width, img.height, areaW, areaH);
+      const r = fitRect(img.width, img.height, iw, ih);
       const s = sticker.scale || 1;
       const dw = r.w * s, dh = r.h * s;
-      const cx = areaX + areaW / 2, cy = areaY + areaH / 2;
+      const icx0 = m + iw / 2, icy0 = m + ih / 2;
+      const icx = clamp(icx0 + (sticker.ix || 0) * k, m, w - m), icy = clamp(icy0 + (sticker.iy || 0) * k, m, h - m);
+      res.ix = (icx - icx0) / k; res.iy = (icy - icy0) / k;
+      res.imgBox = { x: icx - dw / 2, y: icy - dh / 2, w: dw, h: dh };
       ctx.save();
       ctx.beginPath(); ctx.rect(m, m, iw, ih); ctx.clip();
-      ctx.translate(cx, cy);
+      ctx.translate(icx, icy);
       if (sticker.flip) ctx.scale(-1, 1);
       ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
@@ -580,54 +610,58 @@
     // 飾り（文字と反対側の上の角）
     if (sticker.deco && sticker.deco !== 'none') {
       const r = 26 * k;
-      const dy = sticker.textPos === 'top' && lines.length ? m + textH + r : m + r * 1.1;
+      const dy = sticker.textPos === 'top' && lines.length ? m + rh + r : m + r * 1.1;
       // 文字が右に縦書きのときは、飾りを左上に置く
       const dx = sticker.textPos === 'right' && lines.length ? m + r * 1.2 : w - m - r * 1.2;
       drawDeco(ctx, sticker.deco, dx, dy, r, font);
     }
 
-    // 文字（縦書き）
-    if (lines.length && vertical) {
+    // 文字：1文字（または1行）ずつの置き場所を決めてから、フチ→中の色の順に描く
+    if (lines.length) {
       ctx.save();
+      ctx.translate(cx, cy); if (rot) ctx.rotate(rot);
       ctx.font = `800 ${fs}px ${font}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      const bandRight = sticker.textPos === 'right' ? w - m : m + textW;
-      const step = fs * 1.05;
-      const pass = (fn) => lines.forEach((line, ci) => {
-        const chars = [...line];
-        const x = bandRight - fs * 1.15 * (ci + 0.5);
-        const y0 = m + (ih - chars.length * step) / 2;
-        chars.forEach((ch, j) => {
-          const g = verticalGlyph(ch);
-          ctx.save();
-          ctx.translate(x + g.dx * fs, y0 + step * (j + 0.5) + g.dy * fs);
-          if (g.rotate) ctx.rotate(Math.PI / 2);
-          fn(ch);
-          ctx.restore();
+      ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      const pad = padOf(), glyphs = [];
+      if (vertical) {
+        const step = fs * (1.05 + ls);
+        cols.forEach((chars, ci) => {
+          const x = bw / 2 - pad - fs * 1.15 / 2 - fs * 1.15 * lg * ci;
+          chars.forEach((ch, j) => {
+            const g = verticalGlyph(ch);
+            glyphs.push({ ch, x: x + g.dx * fs, y: (j - (chars.length - 1) / 2) * step + g.dy * fs, rotate: g.rotate, align: 'center' });
+          });
         });
+      } else {
+        const top = -bh / 2 + pad;
+        lines.forEach((line, i) => {
+          const y = top + fs * 1.15 / 2 + fs * 1.15 * lg * i;
+          if (!ls) { glyphs.push({ ch: line, x: 0, y, align: 'center' }); return; }
+          // 字の間隔があるときは1文字ずつ並べる
+          let x = -lineW(line) / 2;
+          for (const ch of line) { glyphs.push({ ch, x, y, align: 'left' }); x += ctx.measureText(ch).width + ls * fs; }
+        });
+      }
+      const pass = (fn) => glyphs.forEach((g) => {
+        ctx.save(); ctx.translate(g.x, g.y); if (g.rotate) ctx.rotate(Math.PI / 2);
+        ctx.textAlign = g.align; fn(g.ch); ctx.restore();
       });
+      const outer = sticker.outerColor || '#333333';
+      if (outline === 'shadow') {
+        ctx.save(); ctx.translate(fs * 0.07, fs * 0.07);
+        ctx.lineWidth = fs * 0.28; ctx.strokeStyle = outer; ctx.fillStyle = outer;
+        pass((ch) => ctx.strokeText(ch, 0, 0)); pass((ch) => ctx.fillText(ch, 0, 0));
+        ctx.restore();
+      }
+      if (outline === 'double') { ctx.lineWidth = fs * 0.54; ctx.strokeStyle = outer; pass((ch) => ctx.strokeText(ch, 0, 0)); }
       // フチを全部描いてから中の色を描く（隣の文字のフチが重ならないように）
       ctx.lineWidth = fs * 0.28; ctx.strokeStyle = sticker.strokeColor || '#ffffff';
       pass((ch) => ctx.strokeText(ch, 0, 0));
       ctx.fillStyle = sticker.textColor || '#333333';
       pass((ch) => ctx.fillText(ch, 0, 0));
       ctx.restore();
-    } else if (lines.length) {
-      // 文字（横書き）
-      ctx.save();
-      ctx.font = `800 ${fs}px ${font}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineJoin = 'round';
-      const top = sticker.textPos === 'top' ? m : h - m - textH;
-      lines.forEach((line, i) => {
-        const y = top + fs * 1.15 * (i + 0.5);
-        ctx.lineWidth = fs * 0.28; ctx.strokeStyle = sticker.strokeColor || '#ffffff';
-        ctx.strokeText(line, w / 2, y);
-        ctx.fillStyle = sticker.textColor || '#333333';
-        ctx.fillText(line, w / 2, y);
-      });
-      ctx.restore();
     }
+    return res;
   }
 
   const api = { STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,

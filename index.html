@@ -6,7 +6,7 @@
 <title>LINEスタンプ工房</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&family=Kosugi+Maru&family=Yusei+Magic&family=Dela+Gothic+One&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=RocknRoll+One&family=Kiwi+Maru:wght@500&family=Darumadrop+One&family=Yomogi&family=Klee+One:wght@600&family=Zen+Kurenaido&family=Yuji+Syuku&family=Reggae+One&family=Rampart+One&family=DotGothic16&family=Kaisei+Decol:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800;900&family=Kosugi+Maru&family=Yusei+Magic&family=Dela+Gothic+One&family=Hachi+Maru+Pop&family=Mochiy+Pop+One&family=RocknRoll+One&family=Kiwi+Maru:wght@500&family=Darumadrop+One&family=Yomogi&family=Klee+One:wght@600&family=Zen+Kurenaido&family=Yuji+Syuku&family=Reggae+One&family=Rampart+One&family=DotGothic16&family=Kaisei+Decol:wght@700&family=Cherry+Bomb+One&family=Zen+Maru+Gothic:wght@900&family=Tsukimi+Rounded:wght@700&family=Potta+One&family=Slackside+One&family=Yuji+Mai&family=Yuji+Boku&family=New+Tegomin&family=Stick&family=Train+One&family=Chokokutai&family=Noto+Sans+JP:wght@900&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #fbf7f0; --panel: #ffffff; --ink: #2d2a26; --sub: #7b746b; --line: #e9e2d6;
@@ -96,6 +96,9 @@
   .empty { color: var(--sub); text-align: center; padding: 40px 10px; font-size: 15px; }
 
   /* 編集 */
+  #preview { touch-action: none; }
+  #preview.grab { cursor: grab; } #preview.grabbing { cursor: grabbing; }
+  .prevHint { font-size: 12px; color: var(--sub, #777); margin: 6px 2px 0; }
   .preview { width: 100%; aspect-ratio: var(--ar, 370 / 320); border-radius: 12px; background: var(--checker); display: block; border: 1px solid var(--line); }
   .field { margin-top: 14px; }
   .field > label { display: block; font-size: 14px; font-weight: 800; margin-bottom: 4px; }
@@ -272,18 +275,30 @@
           <option value="'RocknRoll One'">ロックンロール</option>
           <option value="'Kiwi Maru'">やさしい丸文字</option>
           <option value="'Darumadrop One'">しずく丸</option>
+          <option value="'Cherry Bomb One'">ぷっくりポップ</option>
+          <option value="'Zen Maru Gothic'">上品な丸ゴシック</option>
+          <option value="'Tsukimi Rounded'">ほそ丸文字</option>
+          <option value="'Potta One'">筆ポップ</option>
         </optgroup>
-        <optgroup label="手書き">
+        <optgroup label="手書き・和風">
           <option value="'Yomogi'">えんぴつ手書き</option>
           <option value="'Klee One'">ていねい手書き</option>
           <option value="'Zen Kurenaido'">筆ペン手書き</option>
           <option value="'Yuji Syuku'">毛筆</option>
+          <option value="'Slackside One'">ゆるゆる手書き</option>
+          <option value="'Yuji Mai'">しなやか毛筆</option>
+          <option value="'Yuji Boku'">力強い毛筆</option>
+          <option value="'New Tegomin'">レトロ活字</option>
         </optgroup>
         <optgroup label="個性派">
           <option value="'Reggae One'">ゴツいポップ</option>
           <option value="'Rampart One'">立体文字</option>
           <option value="'DotGothic16'">ドット文字</option>
           <option value="'Kaisei Decol'">やさしい明朝</option>
+          <option value="'Stick'">棒の文字</option>
+          <option value="'Train One'">二重線の文字</option>
+          <option value="'Chokokutai'">彫刻文字</option>
+          <option value="'Noto Sans JP'">くっきり極太</option>
         </optgroup>
       </select>
     </div>
@@ -302,10 +317,12 @@
   </section>
 
   <section id="editor">
-    <h2><span class="num">3</span>1個ずつ直す <span id="editNo" style="color:var(--sub);font-weight:500"></span></h2>
+    <h2><span class="num">3</span>1個ずつ直す <span id="editNo" style="color:var(--sub);font-weight:500"></span>
+      <button id="undoBtn" type="button" style="margin-left:auto;font-size:13px;padding:4px 10px" title="Ctrl+Z でも戻せます" disabled>↶ 元に戻す</button></h2>
     <div class="inner">
       <div>
         <canvas class="preview" id="preview" width="370" height="320"></canvas>
+        <p class="prevHint">見本の上で、文字や絵を指やマウスでつかんで動かせます（文字の上をつかむと文字、それ以外は絵が動きます）。</p>
       </div>
       <div id="fields">
         <div class="field"><label for="fImage">絵</label><select id="fImage"></select></div>
@@ -315,10 +332,18 @@
           <div><label for="fStroke" style="font-size:14px;font-weight:800">フチの色</label><input type="color" id="fStroke"></div>
         </div>
         <div class="field"><label for="fSize">文字の大きさ</label><input type="range" id="fSize" min="24" max="100"></div>
+        <div class="field"><label for="fLs">字の間隔</label><input type="range" id="fLs" min="-10" max="60" step="5"></div>
+        <div class="field"><label for="fLg">行の間隔</label><input type="range" id="fLg" min="70" max="200" step="5"></div>
+        <div class="field"><label for="fRot">文字の傾き</label><input type="range" id="fRot" min="-30" max="30" step="1"></div>
+        <div class="field"><label>フチの形</label>
+          <div class="seg" id="fOutline"><button data-v="single">ふつう</button><button data-v="double">2重フチ</button><button data-v="shadow">影つき</button></div>
+          <div id="fOuterBox" style="margin-top:8px"><label for="fOuter" style="font-size:14px;font-weight:800">外側・影の色</label><input type="color" id="fOuter"></div>
+        </div>
         <div class="field"><label>文字の位置</label>
           <div class="seg" id="fPos"><button data-v="top">上</button><button data-v="bottom">下</button><button data-v="right">右（縦）</button><button data-v="left">左（縦）</button></div>
         </div>
-        <div class="field"><label for="fScale">絵の大きさ</label><input type="range" id="fScale" min="50" max="150"></div>
+        <div class="field"><label for="fScale">絵の大きさ</label><input type="range" id="fScale" min="50" max="150">
+          <button id="fImgReset" type="button" style="margin-top:6px;font-size:13px;padding:4px 10px">絵を真ん中に戻す</button></div>
         <div class="field"><label class="check"><input type="checkbox" id="fFlip">左右を反転する</label></div>
         <div class="field"><label>飾り</label>
           <div class="decos" id="fDeco">
@@ -390,7 +415,7 @@
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="core.js"></script>
+<script src="core.js?v=20261220b"></script>
 <script>
 (() => {
   'use strict';
@@ -553,7 +578,7 @@
   }
   function drawSticker(cv, st, opts) {
     const c = st && cache.get(st.imageId);
-    C.renderSticker(cv.getContext('2d'), cv.width, cv.height, st || C.defaultSticker(null), c && c.proc, state.font, Object.assign({ spec: K() }, opts));
+    return C.renderSticker(cv.getContext('2d'), cv.width, cv.height, st || C.defaultSticker(null), c && c.proc, state.font, Object.assign({ spec: K() }, opts));
   }
 
   function renderImages() {
@@ -718,7 +743,11 @@
     }
     sel.value = cache.has(st.imageId) ? st.imageId : '';
     $('fText').value = st.text; $('fColor').value = st.textColor; $('fStroke').value = st.strokeColor;
-    $('fSize').value = st.fontSize; $('fScale').value = Math.round(st.scale * 100); $('fFlip').checked = st.flip;
+    $('fSize').value = st.fontSize;
+    $('fRot').value = st.rotate || 0; $('fOuter').value = st.outerColor || '#333333';
+    $('fOutline').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === (st.outline || 'single')));
+    $('fOuterBox').hidden = !st.outline || st.outline === 'single';
+    $('fLs').value = Math.round((st.letterSpacing || 0) * 100); $('fLg').value = Math.round((st.lineGap || 1) * 100); $('fScale').value = Math.round(st.scale * 100); $('fFlip').checked = st.flip;
     $('fPos').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.textPos));
     $('fDeco').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === st.deco));
   }
@@ -733,22 +762,56 @@
     renderSubmit();
   }
 
-  // 文字の色・ふちの色は、まだ色を変えていないスタンプを開いたときに引き継ぐ
+  // 文字の色・ふちの色、字と行の間隔は、まだ変えていないスタンプを開いたときに引き継ぐ
   function inheritColor(i) {
-    const st = state.stickers[i], c = state.lastColor;
-    if (!st || !c || st.colorSet) return;
-    st.textColor = c.textColor; st.strokeColor = c.strokeColor; st.colorSet = true;
-    refreshCell(i); renderRoles();
+    const st = state.stickers[i]; if (!st) return;
+    const c = state.lastColor, sp = state.lastSpacing;
+    let changed = false;
+    if (c && !st.colorSet) {
+      st.textColor = c.textColor; st.strokeColor = c.strokeColor;
+      if (c.outline) { st.outline = c.outline; st.outerColor = c.outerColor; } // フチの形（2重・影）と外側の色も
+      st.colorSet = true; changed = true;
+    }
+    if (sp && !st.spacingSet) { st.letterSpacing = sp.letterSpacing; st.lineGap = sp.lineGap; st.spacingSet = true; changed = true; }
+    if (changed) { refreshCell(i); renderRoles(); }
+  }
+  function setSpacing(patch) {
+    const st = state.stickers[state.sel]; if (!st) return;
+    update(Object.assign(patch, { spacingSet: true }));
+    state.lastSpacing = { letterSpacing: st.letterSpacing || 0, lineGap: st.lineGap || 1 };
+    save();
   }
   function setColor(patch) {
     const st = state.stickers[state.sel]; if (!st) return;
     update(Object.assign(patch, { colorSet: true }));
-    state.lastColor = { textColor: st.textColor, strokeColor: st.strokeColor };
+    state.lastColor = { textColor: st.textColor, strokeColor: st.strokeColor, outline: st.outline || 'single', outerColor: st.outerColor || '#333333' };
     save();
+  }
+
+  // 元に戻す：「3 1個ずつ直す」での変更を、1つ前の状態に戻す（スライダーを動かし続けた分は1回にまとめる）
+  const undoStack = []; let lastUndoKey = '', lastUndoAt = 0;
+  function pushUndo(key, force) {
+    const st = state.stickers[state.sel]; if (!st) return;
+    const now = Date.now();
+    if (!force && key === lastUndoKey && now - lastUndoAt < 1000) { lastUndoAt = now; return; }
+    lastUndoKey = key; lastUndoAt = now;
+    undoStack.push({ arr: state.stickers, sel: state.sel, st: JSON.parse(JSON.stringify(st)) });
+    if (undoStack.length > 50) undoStack.shift();
+    $('undoBtn').disabled = false;
+  }
+  function undo() {
+    while (undoStack.length && undoStack[undoStack.length - 1].arr !== state.stickers) undoStack.pop(); // 並べ直す前の分は使わない
+    const u = undoStack.pop();
+    $('undoBtn').disabled = !undoStack.length;
+    if (!u) return;
+    state.stickers[u.sel] = u.st; state.sel = u.sel; lastUndoKey = '';
+    renderGrid(); renderEditor(); renderRoles(); save(); refreshFontSoon();
+    toast('1つ前に戻しました');
   }
 
   function update(patch) {
     const st = state.stickers[state.sel]; if (!st) return;
+    pushUndo(Object.keys(patch).sort().join());
     Object.assign(st, patch);
     drawSticker($('preview'), st); refreshCell(state.sel); renderRoles(); save();
   }
@@ -1215,8 +1278,51 @@
     $('fStroke').oninput = (e) => setColor({ strokeColor: e.target.value });
     $('fSize').oninput = (e) => update({ fontSize: Number(e.target.value) });
     $('fScale').oninput = (e) => update({ scale: Number(e.target.value) / 100 });
+    $('fRot').oninput = (e) => update({ rotate: Number(e.target.value) });
+    $('fOuter').oninput = (e) => setColor({ outerColor: e.target.value });
+    $('fOutline').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { setColor({ outline: v }); renderEditor(); } };
+    $('fImgReset').onclick = () => update({ ix: 0, iy: 0 });
+    $('undoBtn').onclick = undo;
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
+        && !$('eraser').open) { e.preventDefault(); undo(); }
+    });
+    $('fLs').oninput = (e) => setSpacing({ letterSpacing: Number(e.target.value) / 100 });
+    $('fLg').oninput = (e) => setSpacing({ lineGap: Number(e.target.value) / 100 });
     $('fFlip').onchange = (e) => update({ flip: e.target.checked });
-    $('fPos').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ textPos: v }); renderEditor(); } };
+    $('fPos').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ textPos: v, tx: 0, ty: 0 }); renderEditor(); } };
+    // 見本の上で文字をつかんで動かす（文字は絵の上に重なる）
+    (() => {
+      const cv = $('preview'); let drag = null;
+      const at = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+      // 文字の上なら文字、それ以外で絵があれば絵をつかむ
+      const hit = (p) => {
+        const st = state.stickers[state.sel]; if (!st) return null;
+        const res = drawSticker(cv, st) || {}, b = res.textBox, pad = 12;
+        if (b && p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad) return { st, res, what: 'text' };
+        if (res.imgBox) return { st, res, what: 'img' };
+        return null;
+      };
+      cv.addEventListener('pointerdown', (e) => {
+        const p = at(e), h = hit(p); if (!h) return;
+        e.preventDefault(); cv.setPointerCapture(e.pointerId);
+        const kx = h.what === 'text' ? 'tx' : 'ix', ky = h.what === 'text' ? 'ty' : 'iy';
+        drag = { p, st: h.st, kx, ky, x0: h.res[kx], y0: h.res[ky] }; cv.classList.add('grabbing');
+      });
+      cv.addEventListener('pointermove', (e) => {
+        const p = at(e);
+        if (!drag) { cv.classList.toggle('grab', e.pointerType === 'mouse' && !!hit(p)); return; }
+        if (!drag.moved) { drag.moved = true; pushUndo('drag', true); } // 実際に動かしたときだけ戻せるように記録
+        drag.st[drag.kx] = drag.x0 + (p.x - drag.p.x); drag.st[drag.ky] = drag.y0 + (p.y - drag.p.y);
+        const res = drawSticker(cv, drag.st);
+        drag.st[drag.kx] = res[drag.kx]; drag.st[drag.ky] = res[drag.ky]; // 枠の中で止めた位置を覚える
+      });
+      const end = () => {
+        if (!drag) return; drag = null; cv.classList.remove('grabbing');
+        refreshCell(state.sel); renderRoles(); save();
+      };
+      cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    })();
     $('fDeco').onclick = (e) => { const v = e.target.dataset && e.target.dataset.v; if (v) { update({ deco: v }); renderEditor(); } };
     $('swapPrev').onclick = () => swapTo(state.sel, state.sel - 1);
     $('swapNext').onclick = () => swapTo(state.sel, state.sel + 1);
