@@ -180,6 +180,9 @@
   .er-tools .seg { min-width: 160px; }
   .er-tools label { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 14px; font-weight: 800; flex: 1 1 200px; }
   .er-tools button { min-height: 40px; font-size: 14px; }
+  .er-foot { justify-content: space-between; }
+  .er-nav { display: flex; gap: 8px; align-items: center; }
+  .er-nav #erPos { min-width: 56px; text-align: center; font-size: 14px; font-weight: 800; color: var(--sub); }
   .er-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .er-colors .sw { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--line); }
   .er-colors .sw.on { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -422,8 +425,9 @@
       <input type="color" id="erColor" value="#222222" aria-label="好きな色を選ぶ">
       <button id="erPick">スポイト（絵から色を取る）</button>
     </div>
-    <div class="er-tools" style="justify-content:flex-end">
+    <div class="er-tools er-foot">
       <button class="ghost" id="erCancel">やめる</button>
+      <span class="er-nav"><button id="erPrev" title="今の絵を保存して、前の絵へ">◀ 前の絵</button><span id="erPos"></span><button id="erNext" title="今の絵を保存して、次の絵へ">次の絵 ▶</button></span>
       <button class="primary" id="erOk">決定</button>
     </div>
   </div>
@@ -1152,8 +1156,8 @@
     erDraw();
   }
 
-  function erOpen() {
-    const img = state.images.find((i) => i.id === state.selImage), c = img && cache.get(img.id);
+  function erOpen(target) {
+    const img = target && target.id ? target : state.images.find((i) => i.id === state.selImage), c = img && cache.get(img.id);
     if (!c || !c.base) return;
     const W = c.base.width, H = c.base.height, cv = $('erCanvas');
     cv.width = W; cv.height = H;
@@ -1161,8 +1165,27 @@
     er.mask = newLayer(W, H, c.mask); er.paint = newLayer(W, H, c.paint); er.tmp = newLayer(W, H);
     erSetMode(er.mode); erSetColor(er.color);
     $('erName').textContent = img.name;
-    $('eraser').showModal();
+    erNavUpdate();
+    if (!$('eraser').open) $('eraser').showModal();
     erFit(); er.z = 1; erZoom(1);
+  }
+  // 前の絵・次の絵：「② イラスト」の一覧の並び順で、絵（元画像がある物）だけをたどる
+  const erList = () => state.images.filter((i) => { const c = cache.get(i.id); return c && c.base; });
+  function erNavUpdate() {
+    const list = erList(), k = list.findIndex((i) => i.id === er.img.id);
+    $('erPos').textContent = list.length ? `${k + 1} / ${list.length}` : '';
+    $('erPrev').disabled = k <= 0;
+    $('erNext').disabled = k < 0 || k >= list.length - 1;
+  }
+  async function erGo(step) {
+    const list = erList(), k = list.findIndex((i) => i.id === er.img.id), next = list[k + step];
+    if (!next || er.busy) return;
+    er.busy = true;
+    try {
+      if (er.undo.length) await erSave(false);   // 直した時だけ保存（何も直していなければそのまま進む）
+      state.selImage = next.id; renderImages(); save();
+      erOpen(next);
+    } finally { er.busy = false; }
   }
   function erDraw() {
     const c = cache.get(er.img.id), cv = $('erCanvas'), g = cv.getContext('2d');
@@ -1213,7 +1236,7 @@
     const hex = '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
     erSetMode('pen'); erSetColor(hex); toast('この色で描けます');
   }
-  async function erSave() {
+  async function erSave(close = true) {
     const img = er.img, c = cache.get(img.id);
     let changed = false;
     for (const k of ['mask', 'paint']) {
@@ -1222,7 +1245,7 @@
       if (any) { c[k] = newLayer(layer.width, layer.height, layer); img[k] = await new Promise((r) => layer.toBlob(r, 'image/png')); changed = true; }
       else { c[k] = null; img[k] = null; }
     }
-    $('eraser').close();
+    if (close) $('eraser').close();
     process(img.id); renderImages(); renderGrid(); renderEditor(); renderRoles(); save();
     toast(changed ? '絵を直しました' : '描き足し・消しゴムを使わない状態に戻しました');
   }
@@ -1287,8 +1310,10 @@
       erDraw();
     };
     $('erCancel').onclick = () => $('eraser').close();
-    $('erOk').onclick = erSave;
-    $('eraseBtn').onclick = erOpen;
+    $('erOk').onclick = () => erSave();
+    $('erPrev').onclick = () => erGo(-1);
+    $('erNext').onclick = () => erGo(1);
+    $('eraseBtn').onclick = () => erOpen();
   }
 
   // ---------- イベント ----------
