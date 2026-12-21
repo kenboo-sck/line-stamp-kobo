@@ -19,10 +19,17 @@
   function removeWhiteBg(data, w, h, tolerance) {
     const thr = Math.max(0, Math.min(100, tolerance)) * 1.5; // 0〜150
     const n = w * h;
+    // もともと背景が透明な絵か（外周の半分以上が透明）。透明な絵の白フチは絵の一部なので消さない
+    let edge = 0, clear = 0;
+    const cnt = (p) => { edge++; if (data[p * 4 + 3] < 10) clear++; };
+    for (let x = 0; x < w; x++) { cnt(x); cnt((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { cnt(y * w); cnt(y * w + w - 1); }
+    const alreadyClear = clear * 2 >= edge;
     // 白い紙の上に置いたときの見え方（透明度を考えた色）で「白に近いか」を判断する
     const isBg = (p) => {
       const i = p * 4, a = data[i + 3] / 255;
       if (a < 0.04) return true;
+      if (alreadyClear && a >= 0.25) return false; // 透明な絵では、うすいもやだけ消す
       return (255 - data[i]) * a <= thr && (255 - data[i + 1]) * a <= thr && (255 - data[i + 2]) * a <= thr;
     };
     const seen = new Uint8Array(n);
@@ -40,6 +47,7 @@
       if (y < h - 1) push(p + w);
     }
     for (let p = 0; p < n; p++) if (seen[p]) data[p * 4 + 3] = 0;
+    if (alreadyClear) return; // 透明な絵の輪郭はもともとなめらかなので、そのまま
     // 輪郭のなじませ：消えた部分に接する明るい画素を半透明にする
     for (let p = 0; p < n; p++) {
       if (seen[p]) continue;
