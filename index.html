@@ -1009,8 +1009,28 @@
     }
   }
 
+  // クリエイター名・コピーライトはブラウザに覚えておき、空の作品に自動で入れる（年はその年に合わせる）
+  const META_KEEP = ['creator', 'copyright'], META_KEEP_KEY = 'line-stamp-kobo-meta-default';
+  function metaDefaults() { try { return JSON.parse(localStorage.getItem(META_KEEP_KEY)) || {}; } catch (e) { return {}; } }
+  function rememberMeta(k, v) {
+    if (!META_KEEP.includes(k) || !v.trim()) return;
+    const d = metaDefaults(); d[k] = v;
+    try { localStorage.setItem(META_KEEP_KEY, JSON.stringify(d)); } catch (e) {}
+  }
+  function fillMetaDefaults() {
+    const d = metaDefaults(); let filled = false;
+    for (const k of META_KEEP) {
+      if ((state.meta[k] || '').trim()) { if (!d[k]) rememberMeta(k, state.meta[k]); continue; }   // 今の作品に入っていれば、それを覚える
+      if (!d[k]) continue;
+      state.meta[k] = k === 'copyright' ? d[k].replace(/(\(C\)\s*)\d{4}/i, '$1' + new Date().getFullYear()) : d[k];
+      filled = true;
+    }
+    if (filled) save();
+  }
+
   function renderSubmit() {
     state.meta = state.meta || {}; state.checks = state.checks || {};
+    fillMetaDefaults();
     const box = $('checks'); box.innerHTML = '';
     for (const [k, label0] of CHECKS) {
       const label = K().hasMain ? label0 : label0.replace('メイン画像・タブ画像が', 'タブ画像が');
@@ -1034,7 +1054,7 @@
       inp.placeholder = ph; inp.value = state.meta[k] || '';
       const max = C.LIMITS[lim];
       const upd = () => { const n = C.lineTextLength(inp.value); cnt.textContent = `${n} / ${max}`; cnt.classList.toggle('over', n > max); };
-      inp.oninput = () => { state.meta[k] = inp.value; upd(); renderMetaIssues(); save(); };
+      inp.oninput = () => { state.meta[k] = inp.value; rememberMeta(k, inp.value); upd(); renderMetaIssues(); save(); };
       copy.onclick = async () => {
         try { await navigator.clipboard.writeText(inp.value); toast(`${label}をコピーしました`); }
         catch (e) { inp.select(); toast('コピーできませんでした。選んだ文字を Ctrl+C でコピーしてください'); }
