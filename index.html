@@ -143,6 +143,7 @@
   .issues li { padding: 6px 10px; border-radius: 8px; margin-bottom: 6px; line-height: 1.5; }
   .issues .error { background: #fdecea; color: #b3261e; }
   .issues .warn { background: #fff6dc; color: #7a5a00; }
+  .issues .info { background: #f1ece4; color: var(--ink); }
   .issues .pass { background: #e3f6ec; color: var(--ok); }
   .issues .stale { background: #f1ece4; color: var(--sub); }
   .talk {
@@ -446,7 +447,7 @@
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="core.js?v=20261222a"></script>
+<script src="core.js?v=20261222b"></script>
 <script>
 (() => {
   'use strict';
@@ -568,7 +569,8 @@
     if (c.mask) { fg.globalCompositeOperation = 'destination-out'; fg.drawImage(c.mask, 0, 0); fg.globalCompositeOperation = 'source-over'; }
     if (c.paint) fg.drawImage(c.paint, 0, 0);   // 描き足した線
     if (c.mask || c.paint) td = fg.getImageData(0, 0, d.width, d.height);
-    const b = C.trimBounds(td.data, td.width, td.height) || { x: 0, y: 0, w: d.width, h: d.height };
+    const pen = c.paint && c.paint.getContext('2d').getImageData(0, 0, d.width, d.height).data;
+    const b = C.contentBounds(td.data, td.width, td.height, pen) || { x: 0, y: 0, w: d.width, h: d.height };
     const out = document.createElement('canvas'); out.width = b.w; out.height = b.h;
     out.getContext('2d').drawImage(full, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
     c.proc = out;
@@ -1107,9 +1109,9 @@
       });
       const issues = C.checkStickerSet(items, state.count, state.kind);
       lastCheck = { sig, issues };
-      const nErr = issues.filter((i) => i.level === 'error').length, nWarn = issues.length - nErr;
-      $('issues').innerHTML = (issues.length ? '' : '<li class="pass">すべて規格に合っています</li>') +
-        issues.map((i) => `<li class="${i.level}">${i.level === 'error' ? '✖' : '⚠'} ${esc(i.label ? i.label + '：' : '')}${esc(i.msg)}</li>`).join('');
+      const nErr = issues.filter((i) => i.level === 'error').length, nWarn = issues.filter((i) => i.level === 'warn').length;
+      $('issues').innerHTML = (nErr + nWarn ? '' : '<li class="pass">すべて規格に合っています</li>') +
+        issues.map((i) => `<li class="${i.level}">${{ error: '✖', warn: '⚠' }[i.level] || '💡'} ${esc(i.label ? i.label + '：' : '')}${esc(i.msg)}</li>`).join('');
       const talk = $('talk'); talk.innerHTML = '';
       for (const f of files.filter((x) => x.kind === 'sticker')) {
         const lv = issues.filter((i) => i.no === f.no).map((i) => i.level);
@@ -1205,7 +1207,8 @@
   function erMeasure() {
     erCompose();
     const W = er.tmp.width, H = er.tmp.height;
-    er.b = C.trimBounds(er.tmp.getContext('2d').getImageData(0, 0, W, H).data, W, H) || { x: 0, y: 0, w: W, h: H };
+    const px = (cv) => cv.getContext('2d').getImageData(0, 0, W, H).data;
+    er.b = C.contentBounds(px(er.tmp), W, H, px(er.paint)) || { x: 0, y: 0, w: W, h: H };
   }
   // 見える範囲を決める：枠のまわりと、100%のときの絵の全体が入る広さ。大きさを変えても枠は動かない
   function erLayout() {

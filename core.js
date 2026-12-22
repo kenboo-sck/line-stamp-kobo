@@ -73,6 +73,36 @@
     return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
 
+  // 絵のある範囲。小さな点やほとんど見えないもやは「ゴミ」とみなして数えない（絵が縮まないように）。データは書きかえない
+  // paint：ペンで描いた線（同じ大きさの画素）。小さくてもゴミにしない
+  const SPECK_ALPHA = 16, SPECK_RATE = 0.0005;
+  function contentBounds(data, w, h, paint) {
+    const n = w * h, seen = new Uint8Array(n), stack = new Int32Array(n), comps = [];
+    let total = 0;
+    for (let s = 0; s < n; s++) {
+      if (seen[s] || data[s * 4 + 3] <= SPECK_ALPHA) continue;
+      const c = { size: 0, pen: false, x0: w, y0: h, x1: -1, y1: -1 };
+      let top = 0; stack[top++] = s; seen[s] = 1;
+      while (top) {
+        const p = stack[--top], x = p % w, y = (p - x) / w;
+        c.size++;
+        if (paint && paint[p * 4 + 3] > 0) c.pen = true;
+        if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x;
+        if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+        for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          const q = ny * w + nx;
+          if (!seen[q] && data[q * 4 + 3] > SPECK_ALPHA) { seen[q] = 1; stack[top++] = q; }
+        }
+      }
+      total += c.size; comps.push(c);
+    }
+    const keep = comps.filter((c) => c.pen || c.size >= total * SPECK_RATE);
+    if (!keep.length) return trimBounds(data, w, h);
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (const c of keep) { x0 = Math.min(x0, c.x0); y0 = Math.min(y0, c.y0); x1 = Math.max(x1, c.x1); y1 = Math.max(y1, c.y1); }
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
+
   function fitRect(srcW, srcH, boxW, boxH) {
     const s = Math.min(boxW / srcW, boxH / srcH);
     const w = srcW * s, h = srcH * s;
@@ -455,19 +485,21 @@
 
   // 書き出した画像の画素を調べる。margin 内に色のある画素がいくつあるか、など。
   function analyzePixels(data, w, h, margin) {
-    let opaque = 0, marginInk = 0;
+    let opaque = 0, marginInk = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         if (data[(y * w + x) * 4 + 3] <= 16) continue;
         opaque++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
         if (x < margin || y < margin || x >= w - margin || y >= h - margin) marginInk++;
       }
     }
-    return { opaque, marginInk, total: w * h };
+    return { opaque, marginInk, total: w * h, inkW: Math.max(0, x1 - x0 + 1), inkH: Math.max(0, y1 - y0 + 1) };
   }
 
   // items: [{ no, label, kind:'sticker'|'main'|'tab', w, h, bytes, hasImage, key, pix }]
-  // 返り値: [{ level:'error'|'warn', no, label, msg }]（no が null のものはセット全体の問題）
+  // 返り値: [{ level:'error'|'warn'|'info', no, label, msg }]（no が null のものはセット全体の問題）
   // kind: 'sticker'（初期値）か 'emoji'
   function checkStickerSet(items, count, kind) {
     const K = KINDS[kind] || KINDS.sticker;
@@ -480,7 +512,7 @@
       add('error', null, `${K.name}の数が${stickers.length}個です。${range}`);
     }
     const seen = new Map();
-    let total = 0;
+    let total = 0, wide = 0;
     for (const it of items) {
       total += it.bytes;
       const max = MAXS[it.kind];
@@ -493,9 +525,15 @@
       if (it.kind !== 'sticker') continue;
       if (!it.hasImage) add('warn', it, `絵が入っていません（文字だけの${K.name}です）`);
       if (K.margin && it.pix.marginInk > 0) add('warn', it, `まわりの余白（${K.margin}px）に絵や文字がはみ出しています`);
+      if (it.hasImage && it.pix.inkW) {
+        const fw = it.pix.inkW / (K.w - K.margin * 2), fill = Math.max(fw, it.pix.inkH / (K.h - K.margin * 2));
+        if (fill < 0.95) add('warn', it, `絵が小さめです（枠の${Math.floor(fill * 100)}%）。「絵の大きさ」で大きくできます`);
+        else if (K.w > K.h && fw < 0.8) wide++;   // 高さはいっぱいで、横が余っている
+      }
       if (seen.has(it.key)) add('warn', it, `${no2(seen.get(it.key))}番と同じ内容です`);
       else seen.set(it.key, it.no);
     }
+    if (wide) add('info', null, `横が余っている絵が${wide}個あります。横長の絵にすると大きく見えます`);
     if (total > K.zipBytes) add('error', null, `ZIP全体が${K.zipBytes / 1048576}MBを超えています`);
     return out;
   }
@@ -712,7 +750,7 @@
     return res;
   }
 
-  const api = { STYLE_DEFAULTS, copyStyle, applyStyle, STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, placeImage, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
+  const api = { STYLE_DEFAULTS, copyStyle, applyStyle, STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, contentBounds, fitRect, placeImage, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
     crc32, makeZip, PHRASES, PHRASE_STYLES, defaultSticker, autoFill, swapStickers, renderSticker,
     LIMITS, lineTextLength, checkMeta, analyzePixels, checkStickerSet, findCuts, smartSplit, removeEdgeFragments, segmentSheet, cropCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
