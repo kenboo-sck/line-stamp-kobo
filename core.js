@@ -79,6 +79,22 @@
     return { w, h, x: (boxW - w) / 2, y: (boxH - h) / 2 };
   }
 
+  // 絵（b：絵のある範囲）を、スタンプのどこにどの大きさで置くか。renderSticker の置き方と同じ計算。
+  // 絵の点 p は、スタンプの上では p * k + (x, y) にくる。inner：書き出しで切れない範囲。over：そこからはみ出すか
+  function placeImage(b, spec, st) {
+    const m = spec.margin || 0, iw = spec.w - m * 2, ih = spec.h - m * 2;
+    const k = fitRect(b.w, b.h, iw, ih).w / b.w * (st.scale || 1);
+    const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    let ox = lim(spec.w / 2 + (st.ix || 0), m, spec.w - m) - spec.w / 2;
+    const oy = lim(spec.h / 2 + (st.iy || 0), m, spec.h - m) - spec.h / 2;
+    if (st.flip) ox = -ox;   // 編集画面では反転する前の向きで見せる
+    const x = spec.w / 2 + ox - (b.x + b.w / 2) * k, y = spec.h / 2 + oy - (b.y + b.h / 2) * k;
+    const inner = { x: m, y: m, w: iw, h: ih }, e = 0.5;
+    const over = b.x * k + x < m - e || b.y * k + y < m - e ||
+      (b.x + b.w) * k + x > m + iw + e || (b.y + b.h) * k + y > m + ih + e;
+    return { k, x, y, inner, over };
+  }
+
   // コマ割り画像を等分する。境目に隣のコマが入り込まないよう、各コマの外側を少し削る。
   function splitGrid(w, h, cols, rows, insetRatio) {
     if (cols * rows === 1) return [{ x: 0, y: 0, w, h }];
@@ -375,6 +391,7 @@
         const o = { id: i.id, name: i.name, tol: i.tol, clean: i.clean, png: pngs[i.id] };
         if (masks && masks[i.id]) o.mask = masks[i.id];
         if (paints && paints[i.id]) o.paint = paints[i.id];
+        if (i.scale) o.scale = i.scale;   // 絵の大きさ（編集画面で決めた値）
         return o;
       }),
     });
@@ -695,7 +712,7 @@
     return res;
   }
 
-  const api = { STYLE_DEFAULTS, copyStyle, applyStyle, STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
+  const api = { STYLE_DEFAULTS, copyStyle, applyStyle, STICKER_SIZE, MAIN, TAB, SET_COUNTS, KINDS, removeWhiteBg, trimBounds, fitRect, placeImage, splitGrid, evenSize, verticalGlyph, packProject, unpackProject,
     crc32, makeZip, PHRASES, PHRASE_STYLES, defaultSticker, autoFill, swapStickers, renderSticker,
     LIMITS, lineTextLength, checkMeta, analyzePixels, checkStickerSet, findCuts, smartSplit, removeEdgeFragments, segmentSheet, cropCell };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

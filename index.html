@@ -180,6 +180,13 @@
   .er-tools .seg { min-width: 160px; }
   .er-tools label { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 14px; font-weight: 800; flex: 1 1 200px; }
   .er-tools button { min-height: 40px; font-size: 14px; }
+  .er-size .check { flex: 0 0 auto; }
+  .er-size .check input { flex: none; }
+  #erScaleVal { min-width: 48px; text-align: right; }
+  .er-view { position: relative; }
+  #erOver { position: absolute; left: 10px; right: 10px; bottom: 10px; width: fit-content; margin: 0 auto; pointer-events: none; padding: 4px 12px; border-radius: 8px; background: #fff1d6; color: #7a4a00; font-size: 14px; line-height: 1.5; }
+  #erOver[hidden] { display: none; }
+  @media (max-width: 640px) { #erOver { position: static; margin-top: 8px; } }
   .er-foot { justify-content: space-between; }
   .er-nav { display: flex; gap: 8px; align-items: center; }
   .er-nav #erPos { min-width: 56px; text-align: center; font-size: 14px; font-weight: 800; color: var(--sub); }
@@ -411,13 +418,18 @@
   <div class="er-wrap">
     <div class="er-head"><b>描き足し・消しゴム <span id="erName" style="font-weight:500;color:var(--sub)"></span></b>
       <span class="hint" style="margin:0">ペンで描き足し、いらない所は「消す」でなぞります。うすく見えているのは消した所です。「＋」で拡大し、「移動」で見る場所を動かせます（タブレットは2本指で拡大・移動、パソコンはマウスのホイールで拡大）。</span></div>
-    <div class="er-stage" id="erStage"><canvas id="erCanvas"></canvas></div>
+    <div class="er-view"><div class="er-stage" id="erStage"><canvas id="erCanvas"></canvas></div><p id="erOver" role="status" hidden></p></div>
     <div class="er-tools">
       <div class="seg" id="erMode"><button data-v="pen" class="on">ペン</button><button data-v="erase">消す</button><button data-v="restore">戻す</button><button data-v="move">移動</button></div>
       <div class="er-zoom" aria-label="拡大"><button id="erZoomOut" title="縮小">－</button><span id="erZoomVal">100%</span><button id="erZoomIn" title="拡大">＋</button><button id="erZoomFit">全体</button></div>
       <label>太さ <input type="range" id="erSize" min="6" max="120" value="40"></label>
       <button id="erUndo">1つ前に戻す</button>
       <button id="erClear">全部元に戻す</button>
+    </div>
+    <div class="er-tools er-size">
+      <label>絵の大きさ <input type="range" id="erScale" min="50" max="150" value="100"><span id="erScaleVal">100%</span></label>
+      <button id="erScaleFit" title="枠からはみ出さない、いちばん大きいサイズ（100%）にします">枠に合わせる</button>
+      <label class="check"><input type="checkbox" id="erFrame" checked>枠のラインを表示</label>
     </div>
     <div class="er-colors" id="erColors">
       <span style="font-size:14px;font-weight:800">ペンの色</span>
@@ -434,7 +446,7 @@
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="core.js?v=20261221a"></script>
+<script src="core.js?v=20261222a"></script>
 <script>
 (() => {
   'use strict';
@@ -641,6 +653,13 @@
       : `空のわくを並べて 01番 に入れる`;
   }
 
+  // 編集画面で決めた「絵の大きさ」を、並べるスタンプに入れる
+  const imageScale = (id) => { const im = state.images.find((i) => i.id === id); return (im && im.scale) || 0; };
+  function withScale(list) {
+    for (const st of list) { const v = imageScale(st.imageId); if (v) st.scale = v; }
+    return list;
+  }
+
   // i番のスタンプに絵を入れる（文字や飾りはそのまま）。スタンプがまだ無ければ空のわくを並べてから入れる。
   function putImage(i, id) {
     if (!id || !cache.has(id)) return;
@@ -649,7 +668,7 @@
       state.mainIdx = 0; state.tabIdx = 0; i = 0;
     }
     const st = state.stickers[i]; if (!st) return;
-    st.imageId = id; state.sel = i;
+    st.imageId = id; state.sel = i; withScale([st]);
     renderAll(); save();
     toast(`${String(i + 1).padStart(2, '0')}番に絵を入れました`);
   }
@@ -939,6 +958,7 @@
         const mask = im.mask ? await (await fetch('data:image/png;base64,' + im.mask)).blob() : null;
         const paint = im.paint ? await (await fetch('data:image/png;base64,' + im.paint)).blob() : null;
         const img = { id: im.id, name: im.name, tol: im.tol, clean: im.clean, blob, mask, paint };
+        if (im.scale) img.scale = im.scale;
         images.push(img);
         cache.set(im.id, { src: await blobToImageData(blob), proc: null });
         await loadMask(img);
@@ -1129,7 +1149,7 @@
       const more = ids.length
         ? C.autoFill(n, ids, { words: $('withWords').checked }).slice(state.stickers.length)
         : Array.from({ length: n - state.stickers.length }, () => C.defaultSticker(null));
-      state.stickers.push(...more);
+      state.stickers.push(...withScale(more));
       refreshFontSoon();
     }
     state.sel = Math.min(state.sel, Math.max(0, state.stickers.length - 1));
@@ -1139,7 +1159,7 @@
   }
 
   // ---------- 消しゴム ----------
-  const er = { z: 1, fit: 1, pan: null, pinch: null, img: null, mask: null, paint: null, tmp: null, undo: [], mode: 'pen', color: '#222222', picking: false, down: false, last: null, pos: null };
+  const er = { v: { s: 1, x: 0, y: 0 }, b: null, scale: 1, scale0: 1, ref: {}, z: 1, fit: 1, pan: null, pinch: null, img: null, mask: null, paint: null, tmp: null, undo: [], mode: 'pen', color: '#222222', picking: false, down: false, last: null, pos: null };
   const PEN_COLORS = [['黒', '#222222'], ['白', '#ffffff'], ['赤', '#e5484d'], ['ピンク', '#ff8fb1'], ['オレンジ', '#ff9f43'],
     ['黄', '#ffd23f'], ['緑', '#3fae5a'], ['青', '#3b82f6'], ['茶', '#8b5a3c']];
   const newLayer = (W, H, from) => {
@@ -1157,9 +1177,10 @@
     $('erCanvas').classList.toggle('move', v === 'move');
   }
   // 拡大：表示の大きさ＝ぴったり表示の大きさ（er.fit）× 拡大率（er.z）。見る場所は枠のスクロールで動かす
+  const erMaxH = () => window.innerHeight * 0.5, erMaxW = () => ($('erStage').offsetWidth || 602) - 2;   // 2＝左右の枠線
   function erFit() {
-    const st = $('erStage'), W = er.tmp.width, H = er.tmp.height;
-    er.fit = Math.min((st.clientWidth || 600) / W, window.innerHeight * 0.62 / H);
+    const st = $('erStage'), W = $('erCanvas').width, H = $('erCanvas').height;
+    er.fit = Math.min(erMaxW() / W, erMaxH() / H);
     st.style.height = Math.ceil(H * er.fit) + 'px';
   }
   function erZoom(z, cx, cy) {
@@ -1169,24 +1190,64 @@
     if (cx == null) { cx = sr.left + sr.width / 2; cy = sr.top + sr.height / 2; }
     const fx = r.width ? (cx - r.left) / r.width : 0.5, fy = r.height ? (cy - r.top) / r.height : 0.5;
     er.z = z;
-    cv.style.width = er.tmp.width * er.fit * z + 'px'; cv.style.height = er.tmp.height * er.fit * z + 'px';
+    st.style.overflow = z > 1 ? 'auto' : 'hidden';   // 全体が見えているときはスクロールバーを出さない
+    cv.style.width = cv.width * er.fit * z + 'px'; cv.style.height = cv.height * er.fit * z + 'px';
     const r2 = cv.getBoundingClientRect();   // 指やマウスの下の場所が動かないようにスクロールを合わせる
     st.scrollLeft += r2.left + fx * r2.width - cx; st.scrollTop += r2.top + fy * r2.height - cy;
     $('erZoomVal').textContent = Math.round(z * 100) + '%';
     erDraw();
   }
 
+  // この絵を使っているスタンプ（選んでいる物を優先）。無ければ、まだ並べていない絵
+  const erUsers = (id) => state.stickers.filter((s) => s && s.imageId === id);
+  const erPlace = (scale) => C.placeImage(er.b, K(), Object.assign({}, er.ref, { scale: scale || er.scale }));
+  // 消した所・描いた所も入れた、今の絵のある範囲
+  function erMeasure() {
+    erCompose();
+    const W = er.tmp.width, H = er.tmp.height;
+    er.b = C.trimBounds(er.tmp.getContext('2d').getImageData(0, 0, W, H).data, W, H) || { x: 0, y: 0, w: W, h: H };
+  }
+  // 見える範囲を決める：枠のまわりと、100%のときの絵の全体が入る広さ。大きさを変えても枠は動かない
+  function erLayout() {
+    const cv = $('erCanvas'), S = K(), one = erPlace(1), now = erPlace(), W = er.tmp.width, H = er.tmp.height;
+    const px = S.w * 0.12, py = S.h * 0.12;
+    let x0 = Math.min(-px, one.x); const y0 = Math.min(-py, one.y);
+    let x1 = Math.max(S.w + px, one.x + W * one.k); const y1 = Math.max(S.h + py, one.y + H * one.k);
+    const wide = ((y1 - y0) * erMaxW() / erMaxH() - (x1 - x0)) / 2;   // 横が余る画面では、左右も広く見せる
+    if (wide > 0) { x0 -= wide; x1 += wide; }
+    const R = Math.max(1400, Math.min(2000, Math.max(x1 - x0, y1 - y0) / one.k)) / Math.max(x1 - x0, y1 - y0);
+    const cw = Math.round((x1 - x0) * R), ch = Math.round((y1 - y0) * R);
+    er.v = { s: now.k * R, x: (now.x - x0) * R, y: (now.y - y0) * R };
+    if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; return true; }
+    return false;
+  }
+  function erShowScale() {
+    const p = Math.round(er.scale * 100), over = erPlace().over;
+    $('erScale').value = p; $('erScaleVal').textContent = p + '%';
+    $('erOver').hidden = !over;
+    if (over) $('erOver').textContent = er.scale > 1 ? '枠からはみ出しています。枠の外は、書き出すと切れます。'
+      : '絵の位置をずらしているため、枠からはみ出しています。「3 1個ずつ直す」の「絵を真ん中に戻す」で直せます。';
+  }
+  function erRescale(scale) {
+    er.scale = scale;
+    if (erLayout()) { erFit(); erZoom(er.z); } else erDraw();
+    erShowScale();
+  }
+
   function erOpen(target) {
     const img = target && target.id ? target : state.images.find((i) => i.id === state.selImage), c = img && cache.get(img.id);
     if (!c || !c.base) return;
-    const W = c.base.width, H = c.base.height, cv = $('erCanvas');
-    cv.width = W; cv.height = H;
+    const W = c.base.width, H = c.base.height;
     er.img = img; er.undo = []; er.down = false; er.pos = null;
     er.mask = newLayer(W, H, c.mask); er.paint = newLayer(W, H, c.paint); er.tmp = newLayer(W, H);
+    const users = erUsers(img.id), cur = state.stickers[state.sel];
+    er.ref = (cur && cur.imageId === img.id ? cur : users[0]) || {};
+    er.scale = er.scale0 = users.length ? er.ref.scale || 1 : img.scale || 1;
+    if (!$('eraser').open) $('eraser').showModal();
+    erMeasure(); erLayout(); erShowScale();
     erSetMode(er.mode); erSetColor(er.color);
     $('erName').textContent = img.name;
     erNavUpdate();
-    if (!$('eraser').open) $('eraser').showModal();
     erFit(); er.z = 1; erZoom(1);
   }
   // 前の絵・次の絵：「② イラスト」の一覧の並び順で、絵（元画像がある物）だけをたどる
@@ -1202,33 +1263,57 @@
     if (!next || er.busy) return;
     er.busy = true;
     try {
-      if (er.undo.length) await erSave(false);   // 直した時だけ保存（何も直していなければそのまま進む）
+      if (er.undo.length || er.scale !== er.scale0) await erSave(false);   // 直した時だけ保存（何も直していなければそのまま進む）
       state.selImage = next.id; renderImages(); save();
       erOpen(next);
     } finally { er.busy = false; }
   }
-  function erDraw() {
-    const c = cache.get(er.img.id), cv = $('erCanvas'), g = cv.getContext('2d');
-    const t = er.tmp.getContext('2d');
-    t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, cv.width, cv.height); t.drawImage(c.base, 0, 0);
+  // 元の絵から消した所を抜き、ペンの線を重ねる（er.tmp に作る）
+  function erCompose() {
+    const c = cache.get(er.img.id), t = er.tmp.getContext('2d');
+    t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, er.tmp.width, er.tmp.height); t.drawImage(c.base, 0, 0);
     t.globalCompositeOperation = 'destination-out'; t.drawImage(er.mask, 0, 0); t.globalCompositeOperation = 'source-over';
     t.drawImage(er.paint, 0, 0);
-    g.clearRect(0, 0, cv.width, cv.height);
+  }
+  // 枠：書き出しで切れない範囲。外側を暗くして、ラインを引く
+  function erDrawFrame(g, cv) {
+    const p = erPlace(), v = er.v, q = v.s / p.k;
+    const x = (p.inner.x - p.x) * q + v.x, y = (p.inner.y - p.y) * q + v.y, w = p.inner.w * q, h = p.inner.h * q;
+    g.beginPath(); g.rect(0, 0, cv.width, cv.height); g.rect(x, y, w, h);
+    g.fillStyle = 'rgba(30, 25, 20, .45)'; g.fill('evenodd');
+    const lw = cv.width / (cv.getBoundingClientRect().width || cv.width);
+    g.lineWidth = lw * 4; g.strokeStyle = '#fff'; g.strokeRect(x, y, w, h);
+    g.lineWidth = lw * 2; g.strokeStyle = '#e5484d'; g.strokeRect(x, y, w, h);
+  }
+  function erDraw() {
+    const c = cache.get(er.img.id), cv = $('erCanvas'), g = cv.getContext('2d'), v = er.v;
+    erCompose();
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+    g.setTransform(v.s, 0, 0, v.s, v.x, v.y);
     g.globalAlpha = 0.3; g.drawImage(c.base, 0, 0); g.globalAlpha = 1;   // 消した所はうすく見せる
     g.drawImage(er.tmp, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if ($('erFrame').checked) erDrawFrame(g, cv);
+    if (er.pos && er.mode === 'pen' && !er.picking && erOutside(er.pos)) {   // 描けない所では、描ける範囲を点線で見せる
+      const lw = cv.width / cv.getBoundingClientRect().width;
+      g.setLineDash([lw * 8, lw * 6]); g.lineWidth = lw * 2; g.strokeStyle = '#fff';
+      g.strokeRect(v.x, v.y, er.tmp.width * v.s, er.tmp.height * v.s); g.setLineDash([]);
+    }
     if (er.pos && er.mode !== 'move') {
-      g.beginPath(); g.arc(er.pos.x, er.pos.y, erRadius(), 0, Math.PI * 2);
+      g.beginPath(); g.arc(er.pos.x * v.s + v.x, er.pos.y * v.s + v.y, erRadius() * v.s, 0, Math.PI * 2);
       g.lineWidth = Math.max(1.5, cv.width / cv.getBoundingClientRect().width * 1.5);
       g.strokeStyle = er.picking ? '#fff' : er.mode === 'pen' ? er.color : er.mode === 'erase' ? '#e5484d' : '#1fa463'; g.stroke();
       if (er.mode === 'pen' && !er.picking) { g.lineWidth /= 2; g.strokeStyle = '#fff'; g.stroke(); }
     }
   }
+  // ペンの半径と指の場所は、絵の上の大きさ・位置に直して使う
   function erRadius() {
-    const cv = $('erCanvas'); return Number($('erSize').value) / 2 * (cv.width / cv.getBoundingClientRect().width);
+    const cv = $('erCanvas'); return Number($('erSize').value) / 2 * (cv.width / cv.getBoundingClientRect().width) / er.v.s;
   }
+  const erOutside = (p) => p.x < 0 || p.y < 0 || p.x > er.tmp.width || p.y > er.tmp.height;
   function erPoint(ev) {
     const cv = $('erCanvas'), r = cv.getBoundingClientRect();
-    return { x: (ev.clientX - r.left) * cv.width / r.width, y: (ev.clientY - r.top) * cv.height / r.height };
+    return { x: ((ev.clientX - r.left) * cv.width / r.width - er.v.x) / er.v.s, y: ((ev.clientY - r.top) * cv.height / r.height - er.v.y) / er.v.s };
   }
   function line(layer, op, color, a, b) {
     const g = layer.getContext('2d');
@@ -1256,9 +1341,24 @@
     const hex = '#' + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
     erSetMode('pen'); erSetColor(hex); toast('この色で描けます');
   }
+  // 大きさを保存：この絵を使っているスタンプ全部に入れ、これから並べる分のために絵にも覚えておく
+  function erSaveScale(img) {
+    if (er.scale === er.scale0) return false;
+    img.scale = er.scale;
+    if (erUsers(img.id).length) {
+      undoStack.push({ arr: state.stickers, sel: state.sel, all: JSON.parse(JSON.stringify(state.stickers)) });
+      if (undoStack.length > 50) undoStack.shift();
+      lastUndoKey = '';
+      for (const s of erUsers(img.id)) s.scale = er.scale;
+      $('undoBtn').disabled = false;
+    }
+    er.scale0 = er.scale;
+    return true;
+  }
   async function erSave(close = true) {
     const img = er.img, c = cache.get(img.id);
     let changed = false;
+    const sized = erSaveScale(img);
     for (const k of ['mask', 'paint']) {
       const layer = er[k], d = snap(layer).data;
       let any = false; for (let i = 3; i < d.length; i += 4) if (d[i]) { any = true; break; }
@@ -1267,7 +1367,7 @@
     }
     if (close) $('eraser').close();
     process(img.id); renderImages(); renderGrid(); renderEditor(); renderRoles(); save();
-    toast(changed ? '絵を直しました' : '描き足し・消しゴムを使わない状態に戻しました');
+    toast(sized && !er.undo.some((u) => u.m) ? '絵の大きさを変えました' : changed ? '絵を直しました' : '描き足し・消しゴムを使わない状態に戻しました');
   }
   function bindEraser() {
     const cv = $('erCanvas');
@@ -1288,6 +1388,7 @@
       if (er.mode === 'move') { er.pan = { x: ev.clientX, y: ev.clientY, sl: st.scrollLeft, stp: st.scrollTop }; return; }
       erPushUndo(); er.down = true; er.last = erPoint(ev); er.pos = er.last;
       erStroke(er.last, er.last); erDraw();
+      if (er.mode === 'pen' && erOutside(er.last)) toast('描けるのは、点線の中だけです');
     };
     cv.onpointermove = (ev) => {
       if (pts.has(ev.pointerId)) pts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
@@ -1305,7 +1406,10 @@
     cv.onpointerup = cv.onpointercancel = (ev) => {
       pts.delete(ev.pointerId);
       if (pts.size < 2) er.pinch = null;
-      if (!pts.size) { er.down = false; er.pan = null; }
+      if (!pts.size) {
+        if (er.down) { erMeasure(); erShowScale(); erDraw(); }   // 描き終わったら、枠を絵に合わせ直す
+        er.down = false; er.pan = null;
+      }
     };
     st.addEventListener('wheel', (ev) => { ev.preventDefault(); erZoom(er.z * (ev.deltaY < 0 ? 1.25 : 0.8), ev.clientX, ev.clientY); }, { passive: false });
     $('erZoomIn').onclick = () => erZoom(er.z * 1.5);
@@ -1322,13 +1426,26 @@
     $('erPick').onclick = () => { er.picking = !er.picking; $('erPick').classList.toggle('on', er.picking); if (er.picking) toast('絵の中の、取りたい色の所をタップしてください'); };
     $('erUndo').onclick = () => {
       const u = er.undo.pop(); if (!u) return;
-      er.mask.getContext('2d').putImageData(u.m, 0, 0); er.paint.getContext('2d').putImageData(u.p, 0, 0); erDraw();
+      if (u.scale) { erRescale(u.scale); return; }   // 大きさの変更を戻す
+      er.mask.getContext('2d').putImageData(u.m, 0, 0); er.paint.getContext('2d').putImageData(u.p, 0, 0);
+      erMeasure(); erShowScale(); erDraw();
     };
     $('erClear').onclick = () => {
       erPushUndo();
       for (const l of [er.mask, er.paint]) l.getContext('2d').clearRect(0, 0, l.width, l.height);
-      erDraw();
+      erMeasure(); erShowScale(); erDraw();
     };
+    // 大きさ：つまみを動かし続けた分は、1回の変更として戻せる
+    let sizing = false;
+    const setScale = (v) => {
+      if (v === er.scale) return;
+      if (!sizing) { er.undo.push({ scale: er.scale }); if (er.undo.length > 15) er.undo.shift(); }
+      erRescale(v);
+    };
+    $('erScale').oninput = (ev) => { setScale(Number(ev.target.value) / 100); sizing = true; };
+    $('erScale').onchange = () => { sizing = false; };
+    $('erScaleFit').onclick = () => { sizing = false; setScale(1); };
+    $('erFrame').onchange = () => erDraw();
     $('erCancel').onclick = () => $('eraser').close();
     $('erOk').onclick = () => erSave();
     $('erPrev').onclick = () => erGo(-1);
@@ -1385,7 +1502,7 @@
     };
     $('autoBtn').onclick = () => {
       if (state.stickers.length && !confirm(`今の${WORD()}を全部置きかえます。よろしいですか？`)) return;
-      state.stickers = C.autoFill(state.count, state.images.map((i) => i.id), { words: $('withWords').checked });
+      state.stickers = withScale(C.autoFill(state.count, state.images.map((i) => i.id), { words: $('withWords').checked }));
       state.sel = 0; state.mainIdx = 0; state.tabIdx = 0;
       renderAll(); save(); toast(`${state.count}個を並べました`); refreshFontSoon();
     };
@@ -1395,7 +1512,10 @@
       renderGrid(); renderEditor(); save();
     };
 
-    $('fImage').onchange = (e) => update({ imageId: e.target.value || null });
+    $('fImage').onchange = (e) => {
+      const id = e.target.value || null, v = imageScale(id);
+      update(v ? { imageId: id, scale: v } : { imageId: id }); renderEditor();
+    };
     $('fText').oninput = (e) => { update({ text: e.target.value }); refreshFontSoon(); };
     $('fColor').oninput = (e) => setColor({ textColor: e.target.value });
     $('fStroke').oninput = (e) => setColor({ strokeColor: e.target.value });
